@@ -7,6 +7,8 @@ create extension if not exists "pgcrypto";
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+security invoker
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -252,6 +254,8 @@ for each row execute function public.set_updated_at();
 create or replace function public.verify_expense_integrity()
 returns trigger
 language plpgsql
+security invoker
+set search_path = public
 as $$
 declare
   v_expense_id uuid;
@@ -259,7 +263,11 @@ declare
   v_payers_sum bigint;
   v_splits_sum bigint;
 begin
-  v_expense_id := coalesce(new.expense_id, new.id, old.expense_id, old.id);
+  if tg_table_name = 'expenses' then
+    v_expense_id := coalesce(new.id, old.id);
+  else
+    v_expense_id := coalesce(new.expense_id, old.expense_id);
+  end if;
 
   select id, group_id, created_by, amount_paise, deleted_at
   into v_expense
@@ -352,7 +360,8 @@ deferrable initially deferred
 for each row execute function public.verify_expense_integrity();
 
 -- Dynamic balance view (never stored as running totals)
-create or replace view public.group_member_balances as
+create or replace view public.group_member_balances
+with (security_invoker = true) as
 with member_flows as (
   select gm.group_id, gm.user_id, 0::bigint as delta_paise
   from public.group_members gm
@@ -401,6 +410,8 @@ create or replace function public.calculate_group_member_balances(p_group_id uui
 returns table (user_id uuid, net_paise bigint)
 language sql
 stable
+security invoker
+set search_path = public
 as $$
   select user_id, net_paise
   from public.group_member_balances
