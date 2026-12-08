@@ -52,13 +52,13 @@ Prerequisites: Node.js `>=22.22.1`, npm `>=9.2.0`.
 ```bash
 cd frontend
 npm ci
-npx playwright install chromium
+npx playwright install --with-deps chromium firefox webkit
 npm run dev
 ```
 
 Open `http://localhost:5173` (proxies `/api` to FastAPI on port `8000`).
 
-Verify all frontend gates (including live FastAPI health check via Playwright & WCAG 2.2 AA axe checks):
+Verify all frontend gates (including live FastAPI health check via Playwright & WCAG 2.2 AA axe checks across Chromium, Firefox, WebKit):
 
 ```bash
 cd frontend

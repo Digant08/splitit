@@ -3,10 +3,15 @@ import { expect, test, type Page } from '@playwright/test';
 
 const VIEWPORTS = [
   { name: '320', width: 320, height: 640 },
+  { name: '360', width: 360, height: 780 },
   { name: '390', width: 390, height: 844 },
+  { name: '412', width: 412, height: 915 },
   { name: '768', width: 768, height: 1024 },
+  { name: '820', width: 820, height: 1180 },
   { name: '1024', width: 1024, height: 800 },
+  { name: '1280', width: 1280, height: 800 },
   { name: '1440', width: 1440, height: 900 },
+  { name: '1920', width: 1920, height: 1080 },
   { name: 'landscape-844x390', width: 844, height: 390 },
 ] as const;
 
@@ -14,7 +19,6 @@ async function assertClean(page: Page, consoleErrors: string[], pageErrors: stri
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
-  await expect(page.locator('h1')).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth
   );
@@ -23,6 +27,7 @@ async function assertClean(page: Page, consoleErrors: string[], pageErrors: stri
   const axe = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .analyze();
+  await expect(page.locator('h1')).toBeVisible();
   expect(axe.violations).toEqual([]);
   expect(consoleErrors).toEqual([]);
   expect(pageErrors).toEqual([]);
@@ -102,8 +107,12 @@ test.describe('Phase 1 Frontend Foundation', () => {
   for (const theme of ['dark', 'light'] as const) {
     for (const vp of VIEWPORTS) {
       test(`passes axe & zero overflow at ${vp.name} in ${theme} mode`, async ({
-        page,
-      }) => {
+        browser,
+      }, testInfo) => {
+        const context = await browser.newContext({
+          viewport: { width: vp.width, height: vp.height },
+        });
+        const page = await context.newPage();
         const consoleErrors: string[] = [];
         const pageErrors: string[] = [];
         page.on('console', (msg) => {
@@ -113,17 +122,29 @@ test.describe('Phase 1 Frontend Foundation', () => {
         });
         page.on('pageerror', (err) => pageErrors.push(err.message));
 
-        await page.setViewportSize({ width: vp.width, height: vp.height });
-        await page.goto(`/?theme=${theme}`);
-        await expect(page.getByText('Healthy')).toBeVisible();
-        await expect(page.getByText('Connected')).toBeVisible();
-        await assertClean(page, consoleErrors, pageErrors);
+        try {
+          await page.goto(`/?theme=${theme}`);
+          // Wait via DOM text before running AxeBuilder so Firefox does not hit Playwright locator/axe tree crashes.
+          await page.waitForFunction(
+            () =>
+              document.body.innerText.includes('Healthy') &&
+              document.body.innerText.includes('Connected')
+          );
+          await assertClean(page, consoleErrors, pageErrors);
+          await expect(page.getByText('Healthy')).toBeVisible();
+          await expect(page.getByText('Connected')).toBeVisible();
 
-        if (vp.name === '390' || vp.name === '1440') {
-          await page.screenshot({
-            path: `../design/screenshots/phase-1/foundation-${theme}-${vp.name}.png`,
-            fullPage: true,
-          });
+          if (
+            testInfo.project.name === 'chromium' &&
+            (vp.name === '390' || vp.name === '1440')
+          ) {
+            await page.screenshot({
+              path: `../design/screenshots/phase-1/foundation-${theme}-${vp.name}.png`,
+              fullPage: true,
+            });
+          }
+        } finally {
+          await context.close();
         }
       });
     }
