@@ -1,0 +1,273 @@
+/*
+ * Design tokens for Phase 0A comparison across Directions A, B, and C,
+ * each supporting both Light and Dark themes with >= 4.5:1 text contrast.
+ */
+
+:root {
+  --font-sans-inter: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display-grotesk: 'Space Grotesk', system-ui, sans-serif;
+  --font-display-fraunces: 'Fraunces', Georgia, serif;
+  --font-display-bricolage: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-sans-jakarta: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+/* ==========================================================================
+   Direction A: Midnight & Mint
+   ========================================================================== */
+[data-direction='a'][data-theme='dark'] {
+  --bg-canvas: #0b1020;
+  --bg-surface: #131a2e;
+  --bg-raised: #1b2440;
+  --bg-hero: linear-gradient(145deg, #16203a 0%, #131a2e 65%, #11242b 100%);
+  --text-hero: #eef1fa;
+  --text-hero-muted: #9aa6c7;
+  --hero-subcard-bg: rgba(11, 16, 32, 0.55);
+  --hero-subcard-border: #283558;
+  --hero-positive-fg: #4ade80;
+  --hero-negative-fg: #ff8a8a;
+  --border-subtle: #232d4d;
+  --border-strong: #32416d;
+  --text-primary: #eef1fa;
+  --text-muted: #9aa6c7;
+  --accent-bg: #4ade80;
+  --accent-fg: #06220f;
+  --accent-ring: #4ade80;
+  --accent-soft-bg: #133528;
+  --accent-soft-fg: #4ade80;
+  --positive-fg: #4ade80;
+  --positive-soft-bg: #133528;
+  --positive-soft-fg: #4ade80;
+  --negative-fg: #ff8a8a;
+  --negative-soft-bg: #3b1924;
+  --negative-soft-fg: #ff8a8a;
+  --amber-soft-bg: #342614;
+  --amber-soft-fg: #ffb86b;
+  --sky-soft-bg: #132a42;
+  --sky-soft-fg: #7dd3fc;
+  --violet-soft-bg: #271f47;
+  --violet-soft-fg: #c4b5fd;
+  --font-display: var(--font-display-grotesk);
+  --font-body: var(--font-sans-inter);
+  --radius-control: 14px;
+  --radius-card: 18px;
+  --radius-hero: 24px;
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03), 0 12px 28px rgba(4, 7, 17, 0.35);
+  --shadow-hero: 0 18px 40px rgba(3, 6, 16, 0.55);
+  --card-border-width: 1px;
+}
+
+[data-direction='a'][data-theme='light'] {
+  --bg-canvas: #f3f6fc;
+  --bg-surface: #ffffff;
+  --bg-raised: #e8eefb;
+  --bg-hero: linear-gradient(145deg, #ffffff 0%, #eff7f3 100%);
+  --text-hero: #0b1020;
+  --text-hero-muted: #445172;
+  --hero-subcard-bg: #f3f6fc;
+  --hero-subcard-border: #d0daee;
+  --hero-positive-fg: #15803d;
+  --hero-negative-fg: #b91c1c;
+  --border-subtle: #d0daee;
+  --border-strong: #9fb0d4;
+  --text-primary: #0b1020;
+  --text-muted: #445172;
+  --accent-bg: #4ade80;
+  --accent-fg: #06220f;
+  --accent-ring: #15803d;
+  --accent-soft-bg: #dcfce7;
+  --accent-soft-fg: #14532d;
+  --positive-fg: #15803d;
+  --positive-soft-bg: #dcfce7;
+  --positive-soft-fg: #14532d;
+  --negative-fg: #b91c1c;
+  --negative-soft-bg: #ffe4e6;
+  --negative-soft-fg: #881337;
+  --amber-soft-bg: #fef3c7;
+  --amber-soft-fg: #78350f;
+  --sky-soft-bg: #e0f2fe;
+  --sky-soft-fg: #075985;
+  --violet-soft-bg: #ede9fe;
+  --violet-soft-fg: #5b21b6;
+  --font-display: var(--font-display-grotesk);
+  --font-body: var(--font-sans-inter);
+  --radius-control: 14px;
+  --radius-card: 18px;
+  --radius-hero: 24px;
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.05);
+  --shadow-hero: 0 12px 30px rgba(15, 23, 42, 0.07);
+  --card-border-width: 1px;
+}
+
+/* ==========================================================================
+   Direction B: Warm Paper & Coral (Editorial Ledger)
+   ========================================================================== */
+[data-direction='b'][data-theme='light'] {
+  --bg-canvas: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-raised: #f2ece1;
+  --bg-hero: linear-gradient(155deg, #ffffff 0%, #faf2ea 100%);
+  --text-hero: #1c1917;
+  --text-hero-muted: #57534e;
+  --hero-subcard-bg: #f6f0e6;
+  --hero-subcard-border: #e3dacb;
+  --hero-positive-fg: #166534;
+  --hero-negative-fg: #b91c1c;
+  --border-subtle: #e3dacb;
+  --border-strong: #c8bca8;
+  --text-primary: #1c1917;
+  --text-muted: #57534e;
+  --accent-bg: #c23625;
+  --accent-fg: #ffffff;
+  --accent-ring: #c23625;
+  --accent-soft-bg: #fdece9;
+  --accent-soft-fg: #8c2115;
+  --positive-fg: #166534;
+  --positive-soft-bg: #e6f4ea;
+  --positive-soft-fg: #14532d;
+  --negative-fg: #b91c1c;
+  --negative-soft-bg: #fdece9;
+  --negative-soft-fg: #8c2115;
+  --amber-soft-bg: #fef3c7;
+  --amber-soft-fg: #78350f;
+  --sky-soft-bg: #e8f1fb;
+  --sky-soft-fg: #1e40af;
+  --violet-soft-bg: #f1ecfd;
+  --violet-soft-fg: #5b21b6;
+  --font-display: var(--font-display-fraunces);
+  --font-body: var(--font-sans-inter);
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-hero: 20px;
+  --shadow-card: 0 1px 3px rgba(28, 25, 23, 0.05);
+  --shadow-hero: 0 8px 24px rgba(87, 63, 43, 0.08);
+  --card-border-width: 1px;
+}
+
+[data-direction='b'][data-theme='dark'] {
+  --bg-canvas: #161311;
+  --bg-surface: #211c19;
+  --bg-raised: #2d2622;
+  --bg-hero: linear-gradient(155deg, #27201c 0%, #1e1815 100%);
+  --text-hero: #f7f1e8;
+  --text-hero-muted: #c2b5a8;
+  --hero-subcard-bg: #1a1512;
+  --hero-subcard-border: #3d342e;
+  --hero-positive-fg: #6ee7b7;
+  --hero-negative-fg: #fda497;
+  --border-subtle: #3d342e;
+  --border-strong: #5b4e46;
+  --text-primary: #f7f1e8;
+  --text-muted: #c2b5a8;
+  --accent-bg: #fb8170;
+  --accent-fg: #2b0804;
+  --accent-ring: #fb8170;
+  --accent-soft-bg: #3b1e19;
+  --accent-soft-fg: #fda497;
+  --positive-fg: #6ee7b7;
+  --positive-soft-bg: #153126;
+  --positive-soft-fg: #6ee7b7;
+  --negative-fg: #fda497;
+  --negative-soft-bg: #3b1e19;
+  --negative-soft-fg: #fda497;
+  --amber-soft-bg: #362712;
+  --amber-soft-fg: #fcd34d;
+  --sky-soft-bg: #182a3e;
+  --sky-soft-fg: #93c5fd;
+  --violet-soft-bg: #29203d;
+  --violet-soft-fg: #d8b4fe;
+  --font-display: var(--font-display-fraunces);
+  --font-body: var(--font-sans-inter);
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-hero: 20px;
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --shadow-hero: 0 14px 32px rgba(0, 0, 0, 0.45);
+  --card-border-width: 1px;
+}
+
+/* ==========================================================================
+   Direction C: Campus Khata (Jamun & Saffron — Indian Student Life)
+   ========================================================================== */
+[data-direction='c'][data-theme='light'] {
+  --bg-canvas: #fffbf2;
+  --bg-surface: #ffffff;
+  --bg-raised: #fff2d1;
+  --bg-hero: #18133a;
+  --text-hero: #fffdf7;
+  --text-hero-muted: #cbc5ee;
+  --hero-subcard-bg: #251e54;
+  --hero-subcard-border: #433982;
+  --hero-positive-fg: #6ee7b7;
+  --hero-negative-fg: #ff9eaa;
+  --border-subtle: #d9d3f0;
+  --border-strong: #18133a;
+  --text-primary: #18133a;
+  --text-muted: #4b4670;
+  --accent-bg: #ff9f1c;
+  --accent-fg: #18133a;
+  --accent-ring: #4338ca;
+  --accent-soft-bg: #ffeed1;
+  --accent-soft-fg: #5c3300;
+  --positive-fg: #0d7a52;
+  --positive-soft-bg: #dff7eb;
+  --positive-soft-fg: #064e35;
+  --negative-fg: #be263c;
+  --negative-soft-bg: #ffe3e8;
+  --negative-soft-fg: #881326;
+  --amber-soft-bg: #ffeed1;
+  --amber-soft-fg: #663800;
+  --sky-soft-bg: #e0ecff;
+  --sky-soft-fg: #1e3a8a;
+  --violet-soft-bg: #ede9fe;
+  --violet-soft-fg: #3730a3;
+  --font-display: var(--font-display-bricolage);
+  --font-body: var(--font-sans-jakarta);
+  --radius-control: 14px;
+  --radius-card: 18px;
+  --radius-hero: 22px;
+  --shadow-card: 0 3px 0 #18133a;
+  --shadow-hero: 0 5px 0 #ff9f1c;
+  --card-border-width: 1.5px;
+}
+
+[data-direction='c'][data-theme='dark'] {
+  --bg-canvas: #100d26;
+  --bg-surface: #19143a;
+  --bg-raised: #241d52;
+  --bg-hero: #241d52;
+  --text-hero: #f8f7ff;
+  --text-hero-muted: #cbc5ee;
+  --hero-subcard-bg: #171238;
+  --hero-subcard-border: #4a3f8c;
+  --hero-positive-fg: #6ee7b7;
+  --hero-negative-fg: #ff9eaa;
+  --border-subtle: #382f75;
+  --border-strong: #7c6ff2;
+  --text-primary: #f8f7ff;
+  --text-muted: #c2bce8;
+  --accent-bg: #ffb703;
+  --accent-fg: #100d26;
+  --accent-ring: #ffb703;
+  --accent-soft-bg: #3b2c0a;
+  --accent-soft-fg: #ffd166;
+  --positive-fg: #4ade80;
+  --positive-soft-bg: #103629;
+  --positive-soft-fg: #4ade80;
+  --negative-fg: #ff8a9b;
+  --negative-soft-bg: #3f1624;
+  --negative-soft-fg: #ff8a9b;
+  --amber-soft-bg: #3b2c0a;
+  --amber-soft-fg: #ffd166;
+  --sky-soft-bg: #182b57;
+  --sky-soft-fg: #93c5fd;
+  --violet-soft-bg: #2f2668;
+  --violet-soft-fg: #d4ccff;
+  --font-display: var(--font-display-bricolage);
+  --font-body: var(--font-sans-jakarta);
+  --radius-control: 14px;
+  --radius-card: 18px;
+  --radius-hero: 22px;
+  --shadow-card: 0 3px 0 #070514;
+  --shadow-hero: 0 5px 0 #ffb703;
+  --card-border-width: 1.5px;
+}
