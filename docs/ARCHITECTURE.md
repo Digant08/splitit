@@ -2,7 +2,7 @@
 
 ## Repository Layout
 
-- `/design` — Phase 0 design directions comparison app (Phase 0A) and interactive animated prototype (Phase 0B), plus captured verification screenshots in `/design/screenshots`.
+- `/design` — Phase 0 design directions comparison (Phase 0A, preserved at `/compare`) and clickable animated prototype (Phase 0B, Direction A Midnight & Mint at `/`), plus verification screenshots in `/design/screenshots`.
 - `/frontend` *(Phase 1+)* — Production React 18 + Vite + TypeScript + Tailwind CSS PWA client. Uses Supabase JS solely for authentication and session state; all domain reads/writes communicate with the FastAPI REST API (`/api/v1`).
 - `/backend` *(Phase 1+)* — Python 3.12 + FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic REST API server handling JWT verification, server-side authorization, integer-paise money arithmetic, debt simplification, and transactional persistence.
 - `/supabase` *(Phase 1+)* — Versioned PostgreSQL migrations, RLS policies, balance calculation SQL views/functions, and seed data.
