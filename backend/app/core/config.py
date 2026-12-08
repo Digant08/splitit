@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     SUPABASE_URL: str = ""
     SUPABASE_JWT_AUDIENCE: str = "authenticated"
     SUPABASE_SERVICE_ROLE_KEY: str = ""
+    JWKS_CACHE_TTL_SECONDS: int = 300
+    AVATAR_MAX_BYTES: int = 5 * 1024 * 1024
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
@@ -27,6 +29,19 @@ class Settings(BaseSettings):
     @property
     def supabase_configured(self) -> bool:
         return bool(self.SUPABASE_URL.strip())
+
+    @property
+    def cors_origins(self) -> list[str]:
+        origins = [
+            origin.strip().rstrip("/")
+            for origin in self.FRONTEND_ORIGIN.split(",")
+            if origin.strip()
+        ]
+        if not self.is_production:
+            for dev_origin in ("http://localhost:5173", "http://127.0.0.1:4173"):
+                if dev_origin not in origins:
+                    origins.append(dev_origin)
+        return origins
 
 
 @lru_cache
