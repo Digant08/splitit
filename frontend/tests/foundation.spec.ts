@@ -76,6 +76,10 @@ test.describe('Phase 1 Frontend Foundation', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Switch theme to System' })
+    ).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     await page.emulateMedia({ colorScheme: 'light' });

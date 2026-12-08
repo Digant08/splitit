@@ -60,9 +60,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       return;
     }
     const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => setSystemPrefersDark(media.matches);
+    sync();
     const onChange = (event: MediaQueryListEvent) => setSystemPrefersDark(event.matches);
     media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      media.removeEventListener('change', onChange);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
   }, []);
 
   const resolvedTheme: ResolvedTheme =
