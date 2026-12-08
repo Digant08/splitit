@@ -16,6 +16,8 @@ coverage/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+*.db
+*.db-journal
 playwright-report/
 test-results/
 
