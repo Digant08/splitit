@@ -22,7 +22,7 @@ export function ThemeSwitch({ value, onChange, compact = false }: ThemeSwitchPro
     <div
       role="group"
       aria-label="Theme preference"
-      className="inline-flex items-center gap-0.5 p-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)]"
+      className="inline-flex items-center gap-0.5 p-0.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)]"
     >
       {OPTIONS.map(({ id, label, Icon }) => {
         const active = value === id;
@@ -34,7 +34,9 @@ export function ThemeSwitch({ value, onChange, compact = false }: ThemeSwitchPro
             aria-label={`Switch theme to ${label}`}
             onClick={() => onChange(id)}
             className={`theme-focus inline-flex items-center justify-center gap-1.5 rounded-[calc(var(--radius-control)-4px)] font-medium transition-transform active:scale-95 ${
-              compact ? 'min-h-[36px] px-2 text-xs' : 'min-h-[38px] px-2.5 text-xs'
+              compact
+                ? 'min-h-[44px] min-w-[40px] px-2 text-xs'
+                : 'min-h-[40px] px-2.5 text-xs'
             } ${
               active
                 ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)] shadow-xs'
@@ -42,7 +44,7 @@ export function ThemeSwitch({ value, onChange, compact = false }: ThemeSwitchPro
             }`}
           >
             <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className={compact ? 'sr-only sm:not-sr-only' : ''}>{label}</span>
+            <span className={compact ? 'sr-only md:not-sr-only' : ''}>{label}</span>
           </button>
         );
       })}
