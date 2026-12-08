@@ -37,7 +37,7 @@ test.describe('Phase 0A Design Directions — Layout, Accessibility & Screenshot
           });
 
           await page.setViewportSize({ width: vp.width, height: vp.height });
-          await page.goto(`/?dir=${dir}&screen=${screen}&standalone=1`);
+          await page.goto(`/compare?dir=${dir}&screen=${screen}&standalone=1`);
 
           await page.evaluate(async () => {
             await document.fonts.ready;
@@ -92,12 +92,12 @@ test.describe('Phase 0A Design Directions — Layout, Accessibility & Screenshot
       });
 
       await page.setViewportSize({ width: vp.width, height: vp.height });
-      await page.goto(`/?dir=a&screen=dashboard&theme=light&standalone=1`);
+      await page.goto(`/compare?dir=a&screen=dashboard&theme=light&standalone=1`);
 
       await page.evaluate(async () => {
         await document.fonts.ready;
       });
-      await expect(page.locator('[data-theme="light"]')).toBeVisible();
+      await expect(page.locator('.theme-canvas[data-theme="light"]')).toBeVisible();
 
       const hasHorizontalOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth
@@ -128,28 +128,28 @@ test.describe('Phase 0A Design Directions — Layout, Accessibility & Screenshot
     });
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto('/');
+    await page.goto('/compare');
 
-    await expect(page.getByText('PHASE 0A · DESIGN LAB')).toBeVisible();
-    await expect(page.locator('[data-direction="a"]')).toHaveAttribute(
+    await expect(page.getByText('PHASE 0A · ARCHIVE')).toBeVisible();
+    await expect(page.locator('.theme-canvas[data-direction="a"]')).toHaveAttribute(
       'data-theme',
       'dark'
     );
 
     await page.getByRole('button', { name: /Switch theme to Light/i }).click();
-    await expect(page.locator('[data-direction="a"]')).toHaveAttribute(
+    await expect(page.locator('.theme-canvas[data-direction="a"]')).toHaveAttribute(
       'data-theme',
       'light'
     );
 
     await page.getByRole('button', { name: /B · Warm Paper & Coral/i }).click();
-    await expect(page.locator('[data-direction="b"]')).toHaveAttribute(
+    await expect(page.locator('.theme-canvas[data-direction="b"]')).toHaveAttribute(
       'data-theme',
       'light'
     );
 
     await page.getByRole('button', { name: /C · Campus Khata/i }).click();
-    await expect(page.locator('[data-direction="c"]')).toHaveAttribute(
+    await expect(page.locator('.theme-canvas[data-direction="c"]')).toHaveAttribute(
       'data-theme',
       'light'
     );
