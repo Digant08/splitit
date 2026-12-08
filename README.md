@@ -2,36 +2,70 @@
 
 Mobile-first, installable expense-splitting web app in Indian Rupees (`₹`).
 
-> **Current Status:** Phase 0B — Clickable Animated Prototype in **Direction A (Midnight & Mint)** with **System / Light / Dark** modes in [`/design`](design).
+> **Current Status:** Phase 1 — Foundation (`/frontend`, `/backend`, `/supabase`, CI/CD).
 
 ## Repository Layout
 
-- `/design` — Phase 0B interactive animated prototype (`/`), Phase 0A 3-direction comparison archive (`/compare`), and captured verification screenshots in `design/screenshots/`.
+- `/frontend` — React 18 + Vite + strict TypeScript + Tailwind CSS v4 PWA client + Direction A component library (`Button`, `Card`, `Input`, `Sheet`, `Toast`, `Avatar`, `Skeleton`).
+- `/backend` — Python FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic API server with `/api/v1/health`, `/api/v1/health/db`, and integer-paise money engine.
+- `/supabase` — PostgreSQL schema migrations (12 tables, triggers, dynamic balance view), Row Level Security policies, and `seed.sql`.
+- `/design` — Phase 0 design directions comparison and clickable prototype.
 - `/docs` — Build specification ([`MASTER_PROMPT.md`](docs/MASTER_PROMPT.md)), phase plans, and [`ARCHITECTURE.md`](docs/ARCHITECTURE.md).
-- `ASSUMPTIONS.md` — Recorded project assumptions.
+- `/.github/workflows` — GitHub Actions CI ([`ci.yml`](.github/workflows/ci.yml)).
 
-## Running the Prototype App
+## Quick Start (Fresh Clone)
+
+Copy `.env.example` to `.env` (optional for local SQLite dev; required for live Supabase Postgres & Auth):
+
+```bash
+cp .env.example .env
+```
+
+### 1. Backend (`/backend`)
+
+Prerequisites: Python `>=3.12` (tested on 3.12 CI / 3.14 local).
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/alembic upgrade head
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+Verify backend gates:
+
+```bash
+cd backend
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/mypy app tests
+.venv/bin/pytest -v
+.venv/bin/pip-audit -r requirements.txt
+```
+
+### 2. Frontend (`/frontend`)
 
 Prerequisites: Node.js `>=22.22.1`, npm `>=9.2.0`.
 
 ```bash
-cd design
+cd frontend
 npm ci
 npx playwright install chromium
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser to explore:
-- **Public Auth:** Welcome, Sign up with OTP (demo code `482910`), Log in, Forgot password
-- **Core App:** Dashboard, Groups list, Group detail (`Expenses`, `Balances`, `Totals`), Add Expense (bottom sheet on mobile / modal on desktop, 4 split modes & multiple payers), Expense detail with comments, Settle up (UPI deep link + Cash + celebration), Friends, Activity, Profile & Settings
-- **Themes & States:** Persistent **System / Light / Dark** switcher and **Live / Loading / Empty / Error** state previewer
-- **Phase 0A Archive:** `/compare`
+Open `http://localhost:5173` (proxies `/api` to FastAPI on port `8000`).
 
-## Running All Quality Gates
+Verify all frontend gates (including live FastAPI health check via Playwright & WCAG 2.2 AA axe checks):
 
 ```bash
-cd design
+cd frontend
 npm run verify
+npm audit --omit=dev --audit-level=high
 ```
 
-Runs `eslint`, `prettier --check`, `tsc --noEmit`, `vitest run`, `vite build`, and `playwright test` (with `@axe-core/playwright` WCAG 2.2 AA accessibility audits and screenshots at `320`, `390`, `768`, `1024`, and `1440` px).
+### 3. Supabase Migrations & Seed (`/supabase`)
+
+Apply [`supabase/migrations/202612080001_initial_schema.sql`](supabase/migrations/202612080001_initial_schema.sql), [`supabase/migrations/202612080002_rls_policies.sql`](supabase/migrations/202612080002_rls_policies.sql), and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project before Phase 2.
