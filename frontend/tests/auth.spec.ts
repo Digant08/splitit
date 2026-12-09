@@ -425,9 +425,16 @@ test.describe('Phase 2 Auth & Profile Flows', () => {
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.locator('h1')).toHaveText('Welcome back');
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
 
     await page.goto('/settings');
     await expect(page).toHaveURL(/\/login$/);
+    await expect(page.locator('h1')).toHaveText('Welcome back');
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

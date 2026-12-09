@@ -45,6 +45,7 @@ export function Avatar({ name, src, hue = 'mint', size = 'md' }: AvatarProps) {
 
   return (
     <span
+      role="img"
       title={name}
       aria-label={name}
       style={{ backgroundColor: colors.bg, color: colors.fg }}
@@ -58,7 +59,7 @@ export function Avatar({ name, src, hue = 'mint', size = 'md' }: AvatarProps) {
 export function AvatarStack({ names }: { names: string[] }) {
   const hues: AvatarHue[] = ['mint', 'sky', 'violet', 'amber', 'coral'];
   return (
-    <div className="flex items-center -space-x-2" aria-label="Members">
+    <div role="group" className="flex items-center -space-x-2" aria-label="Members">
       {names.slice(0, 4).map((name, idx) => {
         const hue = hues[idx % hues.length] ?? 'sky';
         const colors = HUE_STYLES[hue];

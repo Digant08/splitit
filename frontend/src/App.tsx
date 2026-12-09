@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { MotionConfig } from 'framer-motion';
@@ -8,23 +8,54 @@ import { ToastProvider } from './components/ui';
 import { AuthProvider, GuestOnlyRoute, ProtectedRoute } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { createOfflineQueryPersister } from './lib/offlineCache';
-import { ActivityPage } from './pages/ActivityPage';
-import { AuthCallbackPage } from './pages/AuthCallbackPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { ExpenseDetailPage } from './pages/ExpenseDetailPage';
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
-import { FoundationPage } from './pages/FoundationPage';
-import { FriendsPage } from './pages/FriendsPage';
-import { GroupDetailPage } from './pages/GroupDetailPage';
-import { GroupsPage } from './pages/GroupsPage';
-import { JoinInvitePage } from './pages/JoinInvitePage';
 import { LegalPage } from './pages/LegalPage';
-import { LoginPage } from './pages/LoginPage';
-import { NotificationsPage } from './pages/NotificationsPage';
-import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { SignupPage } from './pages/SignupPage';
 import { WelcomePage } from './pages/WelcomePage';
+
+const ActivityPage = lazy(() =>
+  import('./pages/ActivityPage').then((m) => ({ default: m.ActivityPage }))
+);
+const AuthCallbackPage = lazy(() =>
+  import('./pages/AuthCallbackPage').then((m) => ({ default: m.AuthCallbackPage }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const ExpenseDetailPage = lazy(() =>
+  import('./pages/ExpenseDetailPage').then((m) => ({ default: m.ExpenseDetailPage }))
+);
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const FoundationPage = lazy(() =>
+  import('./pages/FoundationPage').then((m) => ({ default: m.FoundationPage }))
+);
+const FriendsPage = lazy(() =>
+  import('./pages/FriendsPage').then((m) => ({ default: m.FriendsPage }))
+);
+const GroupDetailPage = lazy(() =>
+  import('./pages/GroupDetailPage').then((m) => ({ default: m.GroupDetailPage }))
+);
+const GroupsPage = lazy(() =>
+  import('./pages/GroupsPage').then((m) => ({ default: m.GroupsPage }))
+);
+const JoinInvitePage = lazy(() =>
+  import('./pages/JoinInvitePage').then((m) => ({ default: m.JoinInvitePage }))
+);
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/ResetPasswordPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const SignupPage = lazy(() =>
+  import('./pages/SignupPage').then((m) => ({ default: m.SignupPage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -48,134 +79,146 @@ function ScrollToTop() {
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route
-        path="/"
-        element={
-          <GuestOnlyRoute>
-            <WelcomePage />
-          </GuestOnlyRoute>
-        }
-      />
-      <Route
-        path="/welcome"
-        element={
-          <GuestOnlyRoute>
-            <WelcomePage />
-          </GuestOnlyRoute>
-        }
-      />
-      <Route
-        path="/signup"
-        element={
-          <GuestOnlyRoute>
-            <SignupPage />
-          </GuestOnlyRoute>
-        }
-      />
-      <Route
-        path="/login"
-        element={
-          <GuestOnlyRoute>
-            <LoginPage />
-          </GuestOnlyRoute>
-        }
-      />
-      <Route
-        path="/forgot-password"
-        element={
-          <GuestOnlyRoute>
-            <ForgotPasswordPage />
-          </GuestOnlyRoute>
-        }
-      />
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/auth/callback" element={<AuthCallbackPage />} />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/groups"
-        element={
-          <ProtectedRoute>
-            <GroupsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/groups/:groupId"
-        element={
-          <ProtectedRoute>
-            <GroupDetailPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/join"
-        element={
-          <ProtectedRoute>
-            <JoinInvitePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/join/:code"
-        element={
-          <ProtectedRoute>
-            <JoinInvitePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/friends"
-        element={
-          <ProtectedRoute>
-            <FriendsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/activity"
-        element={
-          <ProtectedRoute>
-            <ActivityPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/expenses/:expenseId"
-        element={
-          <ProtectedRoute>
-            <ExpenseDetailPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/notifications"
-        element={
-          <ProtectedRoute>
-            <NotificationsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/settings"
-        element={
-          <ProtectedRoute>
-            <SettingsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="/foundation" element={<FoundationPage />} />
-      <Route path="/privacy" element={<LegalPage doc="privacy" />} />
-      <Route path="/terms" element={<LegalPage doc="terms" />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense
+      fallback={
+        <main
+          role="status"
+          aria-live="polite"
+          className="flex min-h-[100dvh] items-center justify-center bg-[var(--bg-canvas)] text-sm font-medium text-[var(--text-muted)]"
+        >
+          Loading SplitIt…
+        </main>
+      }
+    >
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <GuestOnlyRoute>
+              <WelcomePage />
+            </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/welcome"
+          element={
+            <GuestOnlyRoute>
+              <WelcomePage />
+            </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/signup"
+          element={
+            <GuestOnlyRoute>
+              <SignupPage />
+            </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <GuestOnlyRoute>
+              <LoginPage />
+            </GuestOnlyRoute>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <GuestOnlyRoute>
+              <ForgotPasswordPage />
+            </GuestOnlyRoute>
+          }
+        />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <DashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/groups"
+          element={
+            <ProtectedRoute>
+              <GroupsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/groups/:groupId"
+          element={
+            <ProtectedRoute>
+              <GroupDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/join"
+          element={
+            <ProtectedRoute>
+              <JoinInvitePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/join/:code"
+          element={
+            <ProtectedRoute>
+              <JoinInvitePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/friends"
+          element={
+            <ProtectedRoute>
+              <FriendsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/activity"
+          element={
+            <ProtectedRoute>
+              <ActivityPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/expenses/:expenseId"
+          element={
+            <ProtectedRoute>
+              <ExpenseDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/notifications"
+          element={
+            <ProtectedRoute>
+              <NotificationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute>
+              <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/foundation" element={<FoundationPage />} />
+        <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+        <Route path="/terms" element={<LegalPage doc="terms" />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }
 

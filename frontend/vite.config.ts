@@ -11,11 +11,31 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+      includeAssets: [
+        'favicon.svg',
+        'robots.txt',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+      ],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff}'],
+        globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-*.woff2'],
+        globIgnores: [
+          '**/vendor-charts-*.js',
+          '**/*-cyrillic*',
+          '**/*-greek*',
+          '**/*-vietnamese*',
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/vendor-charts-.*\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'charts-chunk-cache',
+            },
+          },
+        ],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/],
       },
       manifest: {
         name: 'SplitIt — Shared Expenses in ₹',

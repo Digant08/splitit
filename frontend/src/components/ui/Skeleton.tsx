@@ -10,6 +10,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
 export function SkeletonCard() {
   return (
     <div
+      role="status"
       aria-busy="true"
       aria-label="Loading card"
       className="rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3"
