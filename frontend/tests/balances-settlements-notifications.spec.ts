@@ -16,10 +16,21 @@ const USER_PRIYA_ID = '33333333-3333-4333-8333-333333333333';
 const GROUP_GOA_ID = 'aaaa1111-1111-4111-8111-111111111111';
 const FRIENDSHIP_ROHAN_ID = 'bbbb1111-1111-4111-8111-111111111111';
 
-const FAKE_ACCESS_TOKEN = 'test-access-token-phase5';
 const FAKE_REFRESH_TOKEN = 'test-refresh-token-phase5';
-const PROJECT_REF = 'srziqwcsjyushejcqrkj';
-const STORAGE_KEY = `sb-${PROJECT_REF}-auth-token`;
+
+function makeJwt(userId: string, email: string): string {
+  const b64 = (obj: Record<string, unknown>) =>
+    Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({
+    sub: userId,
+    email,
+    aud: 'authenticated',
+    role: 'authenticated',
+    iat: now,
+    exp: now + 3600,
+  })}.mock-sig`;
+}
 
 interface MockSettlement {
   id: string;
@@ -94,7 +105,7 @@ async function assertClean(page: Page, consoleErrors: string[], pageErrors: stri
 function makeFakeSession() {
   const expiresAt = Math.floor(Date.now() / 1000) + 3600;
   return {
-    access_token: FAKE_ACCESS_TOKEN,
+    access_token: makeJwt(USER_AARAV_ID, 'aarav.mehta@iitb.ac.in'),
     token_type: 'bearer',
     expires_in: 3600,
     expires_at: expiresAt,
@@ -327,15 +338,21 @@ async function installPhase5Mocks(page: Page) {
   }
 
   await page.route('**/api/v1/health**', async (route: Route) => {
+    const isDb = route.request().url().endsWith('/db');
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        status: 'ok',
-        service: 'splitit-api',
-        version: '0.1.0',
-        checks: { database: 'ok' },
-      }),
+      body: JSON.stringify(
+        isDb
+          ? { status: 'ok', database: 'connected', dialect: 'postgresql' }
+          : {
+              status: 'ok',
+              service: 'splitit-api',
+              version: '0.1.0',
+              environment: 'development',
+              supabase_configured: true,
+            }
+      ),
     });
   });
 
@@ -932,18 +949,29 @@ async function installPhase5Mocks(page: Page) {
 
 async function loginToApp(page: Page, targetPath: string, theme: 'dark' | 'light') {
   await installPhase5Mocks(page);
-  const session = makeFakeSession();
-  await page.addInitScript(
-    ({ key, sess, themeMode }) => {
-      window.localStorage.setItem(key, JSON.stringify(sess));
-      window.localStorage.setItem('splitit_theme_preference', themeMode);
-    },
-    { key: STORAGE_KEY, sess: session, themeMode: theme }
+  await page.goto(`/login?theme=${theme}`);
+  await page.getByLabel('Email').fill('aarav.mehta@iitb.ac.in');
+  await page.getByLabel('Password').fill('SplitIt123');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.waitForFunction(
+    () =>
+      document.body.innerText.includes('Welcome, Aarav Mehta') &&
+      document.body.innerText.includes('Healthy')
   );
-
-  await page.goto(targetPath);
-  await expect(page.locator('[data-theme]')).toHaveAttribute('data-theme', theme);
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  if (targetPath === `/groups/${GROUP_GOA_ID}`) {
+    await page.locator(`a[href="/groups/${GROUP_GOA_ID}"]:visible`).first().click();
+    await expect(page).toHaveURL(new RegExp(`/groups/${GROUP_GOA_ID}$`));
+  } else if (targetPath !== '/dashboard') {
+    await page.goto(`${targetPath}?theme=${theme}`);
+    await expect(page.locator('[data-theme]')).toHaveAttribute('data-theme', theme);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+  }
 }
 
 test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notifications', () => {
@@ -970,7 +998,8 @@ test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notificatio
       ).toBeVisible();
 
       // 2. Navigate to Group -> Balances tab
-      await page.goto(`/groups/${GROUP_GOA_ID}`);
+      await page.locator(`a[href="/groups/${GROUP_GOA_ID}"]:visible`).first().click();
+      await expect(page).toHaveURL(new RegExp(`/groups/${GROUP_GOA_ID}$`));
       await page.getByRole('tab', { name: 'Balances' }).click();
 
       // Initially Simplify debts ON -> 1 transfer: You pay Priya Nair ₹300.00
@@ -1129,7 +1158,8 @@ test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notificatio
           }
 
           await page.evaluate(() => document.fonts.ready);
-          await page.goto('/notifications');
+          await page.locator('a[href="/notifications"]:visible').first().click();
+          await expect(page).toHaveURL(/\/notifications$/);
           await expect(page.getByText('Mark all read (2)')).toBeVisible();
           await page.evaluate(() => window.scrollTo(0, 0));
           await assertClean(page, consoleErrors, pageErrors);
