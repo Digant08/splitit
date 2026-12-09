@@ -1,4 +1,5 @@
 import re
+import time
 from collections import deque
 from pathlib import Path
 
@@ -97,8 +98,9 @@ async def test_rate_limiter_enforces_429_and_evicts_stale_buckets() -> None:
     assert exc.value.code == "rate_limited"
 
     # Populate stale buckets beyond sweep threshold and trigger compaction sweep.
+    stale_ts = time.monotonic() - 4000.0
     for idx in range(260):
-        limiter._buckets[f"stale:{idx}"] = deque([0.0])  # noqa: SLF001
+        limiter._buckets[f"stale:{idx}"] = deque([stale_ts])  # noqa: SLF001
     limiter._checks_since_sweep = 256  # noqa: SLF001
     await limiter.check("fresh:9.9.9.9", max_requests=5, window_seconds=60)
     assert not any(k.startswith("stale:") for k in limiter._buckets)  # noqa: SLF001
