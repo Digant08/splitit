@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   useInfiniteQuery,
@@ -12,9 +12,11 @@ import {
   ArrowLeft,
   ArrowRight,
   Ban,
+  BellRing,
   Check,
   CheckCircle2,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   HandCoins,
@@ -34,6 +36,8 @@ import { ExpenseFormSheet } from '../components/expenses/ExpenseFormSheet';
 import { ExpenseRowCard } from '../components/expenses/ExpenseRowCard';
 import { BalanceLabel } from '../components/groups/BalanceLabel';
 import { AppShell } from '../components/layout/AppShell';
+import { MessModePanel } from '../components/mess/MessModePanel';
+import { RecurringRulesPanel } from '../components/recurring/RecurringRulesPanel';
 import { SettleUpSheet } from '../components/settlements/SettleUpSheet';
 import {
   Avatar,
@@ -46,12 +50,15 @@ import {
   useToast,
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { useOnlineStatus } from '../hooks/useOfflineAndPwa';
 import {
   addGroupMember,
   archiveGroup,
   createGroupInvite,
   deleteExpense,
   deleteSettlement,
+  downloadGroupCsv,
+  downloadGroupPdf,
   fetchExpenses,
   fetchGroupDetail,
   fetchGroupSettleUpPlan,
@@ -61,6 +68,7 @@ import {
   restoreExpense,
   restoreSettlement,
   revokeGroupInvite,
+  sendPaymentReminder,
   unarchiveGroup,
   updateGroup,
   updateGroupMemberRole,
@@ -84,14 +92,28 @@ import {
   type GroupFormValues,
 } from '../lib/validation';
 
-type DetailTab = 'expenses' | 'balances' | 'totals' | 'members' | 'invites' | 'overview';
+const GroupAnalyticsCharts = lazy(
+  () => import('../components/charts/GroupAnalyticsCharts')
+);
+
+type DetailTab =
+  | 'expenses'
+  | 'balances'
+  | 'totals'
+  | 'mess'
+  | 'recurring'
+  | 'members'
+  | 'invites'
+  | 'overview';
 
 export function GroupDetailPage() {
   const { groupId = '' } = useParams<{ groupId: string }>();
   const { accessToken, profile } = useAuth();
+  const isOnline = useOnlineStatus();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [exportBusy, setExportBusy] = useState<'csv' | 'pdf' | null>(null);
 
   const [tab, setTab] = useState<DetailTab>('expenses');
   const [editOpen, setEditOpen] = useState(false);
@@ -300,6 +322,56 @@ export function GroupDetailPage() {
       });
     },
   });
+
+  const remindMutation = useMutation({
+    mutationFn: (recipientId: string) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return sendPaymentReminder(accessToken, {
+        group_id: groupId,
+        recipient_id: recipientId,
+        channel: 'email',
+      });
+    },
+    onSuccess: (res) => {
+      showToast({
+        message:
+          res.delivery_status === 'sent'
+            ? `Email & app reminder sent to ${res.recipient_name}`
+            : `In-app reminder sent to ${res.recipient_name}`,
+        tone: 'success',
+      });
+    },
+    onError: (err) => {
+      showToast({
+        message: err instanceof Error ? err.message : 'Unable to send reminder.',
+        tone: 'danger',
+      });
+    },
+  });
+
+  async function handleExport(kind: 'csv' | 'pdf') {
+    if (!accessToken || !groupQuery.data) return;
+    setExportBusy(kind);
+    try {
+      if (kind === 'csv') {
+        await downloadGroupCsv(accessToken, groupId, groupQuery.data.name);
+      } else {
+        await downloadGroupPdf(accessToken, groupId, groupQuery.data.name);
+      }
+      showToast({
+        message: `Downloaded ${kind.toUpperCase()} statement`,
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        message:
+          err instanceof Error ? err.message : `Unable to export ${kind.toUpperCase()}.`,
+        tone: 'danger',
+      });
+    } finally {
+      setExportBusy(null);
+    }
+  }
 
   const archiveMutation = useMutation({
     mutationFn: (archive: boolean) => {
@@ -663,13 +735,17 @@ export function GroupDetailPage() {
                 <div
                   role="tablist"
                   aria-label="Group sections"
-                  className="inline-flex flex-wrap gap-1 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+                  className="inline-flex flex-wrap gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5"
                 >
                   {(
                     [
                       ['expenses', `Expenses (${groupExpenses.length})`],
                       ['balances', 'Balances'],
                       ['totals', 'Totals'],
+                      ...(group.group_type === 'mess'
+                        ? ([['mess', 'Mess']] as const)
+                        : []),
+                      ['recurring', 'Recurring'],
                       ['members', `Members (${group.members.length})`],
                       ['invites', `Invites (${group.invites.length})`],
                       ['overview', 'Overview'],
@@ -967,6 +1043,26 @@ export function GroupDetailPage() {
 
                                     {!isArchived && (
                                       <div className="flex flex-wrap items-center gap-2">
+                                        {tx.to_user.user_id === profile?.id && (
+                                          <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            disabled={
+                                              !isOnline || remindMutation.isPending
+                                            }
+                                            leftIcon={
+                                              <BellRing
+                                                className="h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                              />
+                                            }
+                                            onClick={() =>
+                                              remindMutation.mutate(tx.from_user.user_id)
+                                            }
+                                          >
+                                            Remind
+                                          </Button>
+                                        )}
                                         {tx.upi_link && (
                                           <a
                                             href={tx.upi_link}
@@ -982,6 +1078,7 @@ export function GroupDetailPage() {
                                         <Button
                                           variant="primary"
                                           size="sm"
+                                          disabled={!isOnline}
                                           onClick={() =>
                                             setSettleConfig({
                                               fromUserId: tx.from_user.user_id,
@@ -1127,6 +1224,38 @@ export function GroupDetailPage() {
                     ) : (
                       settlePlanQuery.data && (
                         <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-[var(--text-muted)]">
+                              Group spend analytics, category distribution &amp; exports
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                loading={exportBusy === 'csv'}
+                                disabled={exportBusy !== null || !isOnline}
+                                leftIcon={
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                }
+                                onClick={() => void handleExport('csv')}
+                              >
+                                Export CSV
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                loading={exportBusy === 'pdf'}
+                                disabled={exportBusy !== null || !isOnline}
+                                leftIcon={
+                                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                                }
+                                onClick={() => void handleExport('pdf')}
+                              >
+                                Export PDF
+                              </Button>
+                            </div>
+                          </div>
+
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <Card padding="md" className="space-y-1">
                               <span className="text-xs font-semibold text-[var(--text-muted)]">
@@ -1160,6 +1289,13 @@ export function GroupDetailPage() {
                               </p>
                             </Card>
                           </div>
+
+                          <Suspense fallback={<SkeletonCard />}>
+                            <GroupAnalyticsCharts
+                              categoryTotals={settlePlanQuery.data.category_totals}
+                              memberBalances={settlePlanQuery.data.member_balances}
+                            />
+                          </Suspense>
 
                           <Card padding="lg" className="space-y-3">
                             <h2 className="font-display text-base font-bold">
@@ -1477,19 +1613,66 @@ export function GroupDetailPage() {
                   </div>
                 )}
 
+                {tab === 'mess' && group.group_type === 'mess' && (
+                  <div role="tabpanel">
+                    <MessModePanel groupId={group.id} disabled={isArchived} />
+                  </div>
+                )}
+
+                {tab === 'recurring' && (
+                  <div role="tabpanel">
+                    <RecurringRulesPanel
+                      groupId={group.id}
+                      participants={group.members.map((m) => ({
+                        user_id: m.user_id,
+                        full_name: m.full_name,
+                      }))}
+                      disabled={isArchived}
+                    />
+                  </div>
+                )}
+
                 {tab === 'overview' && (
                   <div role="tabpanel" className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <Card padding="md" className="space-y-1.5">
-                      <p className="text-xs font-semibold text-[var(--text-muted)]">
-                        Total group spend
-                      </p>
-                      <p className="font-display text-2xl font-bold tabular-nums">
-                        {formatINR(group.total_spend_paise)}
-                      </p>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        All expenses and settlements unlock in Phases 4 &amp; 5 with live
-                        paise verification.
-                      </p>
+                    <Card padding="md" className="space-y-3">
+                      <div className="space-y-1">
+                        <p className="text-xs font-semibold text-[var(--text-muted)]">
+                          Total group spend
+                        </p>
+                        <p className="font-display text-2xl font-bold tabular-nums">
+                          {formatINR(group.total_spend_paise)}
+                        </p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          Download an audit-ready ledger statement or inspect spend charts
+                          in Totals.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={exportBusy === 'csv'}
+                          disabled={exportBusy !== null || !isOnline}
+                          leftIcon={
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          }
+                          onClick={() => void handleExport('csv')}
+                        >
+                          Export CSV
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={exportBusy === 'pdf'}
+                          disabled={exportBusy !== null || !isOnline}
+                          leftIcon={
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          }
+                          onClick={() => void handleExport('pdf')}
+                        >
+                          Export PDF
+                        </Button>
+                      </div>
                     </Card>
                     <Card padding="md" className="space-y-1.5">
                       <p className="text-xs font-semibold text-[var(--text-muted)]">

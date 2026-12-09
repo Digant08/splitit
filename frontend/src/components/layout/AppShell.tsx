@@ -4,14 +4,18 @@ import { motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   Bell,
+  Download,
   Home,
   ReceiptIndianRupee,
   Settings,
   UserPlus,
   Users,
+  WifiOff,
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useOnlineStatus, usePwaInstallPrompt } from '../../hooks/useOfflineAndPwa';
+import { useRealtimeSync } from '../../hooks/useRealtimeSync';
 import { fetchNotifications } from '../../lib/api';
 import { Avatar, ThemeSwitch } from '../ui';
 
@@ -42,6 +46,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { profile, session, accessToken } = useAuth();
   const location = useLocation();
   const reduced = useReducedMotion();
+  const isOnline = useOnlineStatus();
+  const { canInstall, promptInstall } = usePwaInstallPrompt();
+  const realtimeStatus = useRealtimeSync(profile?.id ?? null);
 
   const notifBadgeQuery = useQuery({
     queryKey: ['notifications', 'badge'],
@@ -137,6 +144,16 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+            {canInstall && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="theme-focus flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--accent-bg)]/40 bg-[var(--positive-soft-bg)] px-3 text-xs font-bold text-[var(--positive-soft-fg)] hover:brightness-95"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Install SplitIt App</span>
+              </button>
+            )}
             <ThemeSwitch compact />
             <Link
               to="/settings"
@@ -152,6 +169,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               </div>
             </Link>
+            {realtimeStatus === 'live' && (
+              <p className="flex items-center gap-1.5 px-1.5 text-[11px] font-medium text-[var(--text-muted)]">
+                <span
+                  className="h-2 w-2 rounded-full bg-[var(--accent-bg)]"
+                  aria-hidden="true"
+                />
+                <span>Live sync active</span>
+              </p>
+            )}
           </div>
         </aside>
 
@@ -210,7 +236,21 @@ export function AppShell({ children }: { children: ReactNode }) {
             transition={{ duration: reduced ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
             className="flex-1 px-3 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8"
           >
-            <div className="mx-auto w-full max-w-5xl">{children}</div>
+            <div className="mx-auto w-full max-w-5xl space-y-4">
+              {!isOnline && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center gap-2 rounded-[var(--radius-control)] border border-[var(--amber-soft-fg)]/40 bg-[var(--amber-soft-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--amber-soft-fg)]"
+                >
+                  <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    You&apos;re offline — showing cached balances &amp; expenses. Connect
+                    to record changes.
+                  </span>
+                </div>
+              )}
+              {children}
+            </div>
           </motion.main>
         </div>
       </div>

@@ -356,6 +356,30 @@ async function installPhase5Mocks(page: Page) {
     });
   });
 
+  await page.routeWebSocket('**/realtime/v1/**', (ws) => {
+    ws.onMessage((raw) => {
+      try {
+        const msg = JSON.parse(String(raw)) as {
+          topic?: string;
+          event?: string;
+          ref?: string;
+        };
+        if (msg.event === 'phx_join' || msg.event === 'heartbeat') {
+          ws.send(
+            JSON.stringify({
+              topic: msg.topic ?? 'phoenix',
+              event: 'phx_reply',
+              payload: { status: 'ok', response: {} },
+              ref: msg.ref ?? null,
+            })
+          );
+        }
+      } catch {
+        // ignore non-JSON frames
+      }
+    });
+  });
+
   await page.route('**/auth/v1/**', async (route: Route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/user')) {
@@ -1048,8 +1072,8 @@ test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notificatio
       await expect(page.getByText('₹1,200.00').first()).toBeVisible();
       await expect(page.getByText('Total settled')).toBeVisible();
       await expect(page.getByText('₹300.00').first()).toBeVisible();
-      await expect(page.getByText('Food & Drinks')).toBeVisible();
-      await expect(page.getByText('Travel & Cab')).toBeVisible();
+      await expect(page.getByText('Food & Drinks').first()).toBeVisible();
+      await expect(page.getByText('Travel & Cab').first()).toBeVisible();
 
       // 5. Delete & Undo settlement on Balances tab
       await page.getByRole('tab', { name: 'Balances' }).click();

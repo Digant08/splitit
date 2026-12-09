@@ -16,7 +16,8 @@ import {
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { exportMyData, type DataExportDto } from '../lib/api';
+import { useOnlineStatus, usePwaInstallPrompt } from '../hooks/useOfflineAndPwa';
+import { downloadPersonalCsv, exportMyData, type DataExportDto } from '../lib/api';
 import {
   profileSchema,
   resetPasswordSchema,
@@ -38,6 +39,9 @@ export function SettingsPage() {
   } = useAuth();
   const { preference, resolvedTheme, systemPrefersDark } = useTheme();
   const { showToast } = useToast();
+  const isOnline = useOnlineStatus();
+  const { canInstall, isInstalled, promptInstall } = usePwaInstallPrompt();
+  const [csvBusy, setCsvBusy] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -341,11 +345,50 @@ export function SettingsPage() {
                 <Button
                   variant="secondary"
                   className="w-full justify-start"
+                  disabled={!isOnline}
                   leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
                   onClick={() => void handleOpenExport()}
                 >
                   Export my data (JSON)
                 </Button>
+
+                <Button
+                  variant="secondary"
+                  className="w-full justify-start"
+                  loading={csvBusy}
+                  disabled={!isOnline || csvBusy}
+                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                  onClick={async () => {
+                    if (!accessToken) return;
+                    setCsvBusy(true);
+                    try {
+                      await downloadPersonalCsv(accessToken);
+                      showToast({ message: 'Downloaded CSV ledger', tone: 'success' });
+                    } catch (err) {
+                      showToast({
+                        message:
+                          err instanceof Error ? err.message : 'Unable to export CSV.',
+                        tone: 'danger',
+                      });
+                    } finally {
+                      setCsvBusy(false);
+                    }
+                  }}
+                >
+                  Export my ledger (CSV)
+                </Button>
+
+                {(canInstall || isInstalled) && (
+                  <Button
+                    variant="secondary"
+                    className="w-full justify-start"
+                    disabled={!canInstall}
+                    leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => void promptInstall()}
+                  >
+                    {isInstalled ? 'SplitIt installed on device' : 'Install SplitIt App'}
+                  </Button>
+                )}
 
                 <div className="flex flex-wrap gap-3 pt-1 text-xs font-semibold text-[var(--text-muted)]">
                   <Link

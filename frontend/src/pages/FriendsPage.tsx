@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BellRing,
   Check,
   HandCoins,
   Plus,
@@ -28,6 +29,7 @@ import {
   useToast,
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { useOnlineStatus } from '../hooks/useOfflineAndPwa';
 import {
   acceptFriendRequest,
   deleteExpense,
@@ -39,6 +41,7 @@ import {
   restoreExpense,
   restoreSettlement,
   sendFriendRequest,
+  sendPaymentReminder,
   type ExpenseSummaryDto,
   type FriendPeerDto,
   type SettlementDto,
@@ -222,6 +225,33 @@ export function FriendsPage() {
     onError: (err) => {
       showToast({
         message: err instanceof Error ? err.message : 'Unable to accept request.',
+        tone: 'danger',
+      });
+    },
+  });
+
+  const isOnline = useOnlineStatus();
+
+  const remindMutation = useMutation({
+    mutationFn: (friendId: string) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return sendPaymentReminder(accessToken, {
+        recipient_id: friendId,
+        channel: 'email',
+      });
+    },
+    onSuccess: (res) => {
+      showToast({
+        message:
+          res.delivery_status === 'sent'
+            ? `Email & app reminder sent to ${res.recipient_name}`
+            : `In-app reminder sent to ${res.recipient_name}`,
+        tone: 'success',
+      });
+    },
+    onError: (err) => {
+      showToast({
+        message: err instanceof Error ? err.message : 'Unable to send reminder.',
         tone: 'danger',
       });
     },
@@ -480,12 +510,26 @@ export function FriendsPage() {
                           <Button
                             variant="primary"
                             size="sm"
+                            disabled={!isOnline}
                             leftIcon={
                               <HandCoins className="h-3.5 w-3.5" aria-hidden="true" />
                             }
                             onClick={() => setSettleFriend(friend)}
                           >
                             Settle up
+                          </Button>
+                        )}
+                        {friend.direct_net_paise > 0 && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={!isOnline || remindMutation.isPending}
+                            leftIcon={
+                              <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                            }
+                            onClick={() => remindMutation.mutate(friend.user_id)}
+                          >
+                            Remind
                           </Button>
                         )}
                         <Button

@@ -12,6 +12,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff}'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+      },
       manifest: {
         name: 'SplitIt — Shared Expenses in ₹',
         short_name: 'SplitIt',
@@ -46,6 +51,11 @@ export default defineConfig({
               name: 'vendor-supabase',
               test: /node_modules[/\\]@supabase/,
               priority: 30,
+            },
+            {
+              name: 'vendor-charts',
+              test: /node_modules[/\\](?:recharts|d3-.*|victory-vendor)/,
+              priority: 27,
             },
             {
               name: 'vendor-motion',

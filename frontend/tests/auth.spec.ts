@@ -77,6 +77,30 @@ async function installMockAuthAndMe(
     user: makeUserPayload(),
   });
 
+  await page.routeWebSocket('**/realtime/v1/**', (ws) => {
+    ws.onMessage((raw) => {
+      try {
+        const msg = JSON.parse(String(raw)) as {
+          topic?: string;
+          event?: string;
+          ref?: string;
+        };
+        if (msg.event === 'phx_join' || msg.event === 'heartbeat') {
+          ws.send(
+            JSON.stringify({
+              topic: msg.topic ?? 'phoenix',
+              event: 'phx_reply',
+              payload: { status: 'ok', response: {} },
+              ref: msg.ref ?? null,
+            })
+          );
+        }
+      } catch {
+        // ignore non-JSON frames
+      }
+    });
+  });
+
   await page.route('**/auth/v1/**', async (route: Route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
