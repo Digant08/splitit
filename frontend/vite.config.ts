@@ -37,6 +37,31 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-supabase',
+              test: /node_modules[/\\]@supabase/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-motion',
+              test: /node_modules[/\\]framer-motion/,
+              priority: 25,
+            },
+            {
+              name: 'vendor-react',
+              test: /node_modules[/\\](?:react|react-dom|react-router|react-router-dom|@tanstack)/,
+              priority: 20,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {

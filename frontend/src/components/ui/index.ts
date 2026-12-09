@@ -5,4 +5,10 @@ export { Input, type InputProps } from './Input';
 export { Sheet, type SheetProps } from './Sheet';
 export { Skeleton, SkeletonCard } from './Skeleton';
 export { ThemeSwitch } from './ThemeSwitch';
-export { ToastProvider, ToastViewport, useToast, type ToastPayload } from './Toast';
+export {
+  ToastProvider,
+  ToastViewport,
+  useToast,
+  type ToastPayload,
+  type ToastTone,
+} from './Toast';

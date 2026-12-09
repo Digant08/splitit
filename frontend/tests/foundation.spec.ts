@@ -15,6 +15,22 @@ const VIEWPORTS = [
   { name: 'landscape-844x390', width: 844, height: 390 },
 ] as const;
 
+function attachConsoleListeners(
+  page: Page,
+  consoleErrors: string[],
+  pageErrors: string[]
+) {
+  page.on('console', (msg) => {
+    if (
+      (msg.type() === 'error' || msg.type() === 'warning') &&
+      !msg.text().includes('Service Worker registration blocked by Playwright')
+    ) {
+      consoleErrors.push(`${msg.type()}: ${msg.text()}`);
+    }
+  });
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+}
+
 async function assertClean(page: Page, consoleErrors: string[], pageErrors: string[]) {
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -40,13 +56,16 @@ test.describe('Phase 1 Frontend Foundation', () => {
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     page.on('console', (msg) => {
-      if (msg.type() === 'error' || msg.type() === 'warning') {
+      if (
+        (msg.type() === 'error' || msg.type() === 'warning') &&
+        !msg.text().includes('Service Worker registration blocked by Playwright')
+      ) {
         consoleErrors.push(`${msg.type()}: ${msg.text()}`);
       }
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await page.goto('/');
+    await page.goto('/foundation');
     await expect(page.getByText('Healthy')).toBeVisible();
     await expect(page.getByText('Connected')).toBeVisible();
     await expect(page.getByText('splitit-api v0.1.0')).toBeVisible();
@@ -66,16 +85,18 @@ test.describe('Phase 1 Frontend Foundation', () => {
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     page.on('console', (msg) => {
-      if (msg.type() === 'error' || msg.type() === 'warning') {
+      if (
+        (msg.type() === 'error' || msg.type() === 'warning') &&
+        !msg.text().includes('Service Worker registration blocked by Playwright')
+      ) {
         consoleErrors.push(`${msg.type()}: ${msg.text()}`);
       }
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    // System mode reacts to OS preference
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/');
+    await page.goto('/foundation');
     await expect(page.locator('h1')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Switch theme to System' })
@@ -85,12 +106,10 @@ test.describe('Phase 1 Frontend Foundation', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 
-    // Sheet opens as bottom sheet on mobile
     await page.getByRole('button', { name: 'Open Sheet / Modal' }).click();
     await expect(page.getByRole('dialog')).toHaveAttribute('data-presentation', 'sheet');
     await page.getByRole('button', { name: 'Close dialog' }).click();
 
-    // Modal on desktop + Dark mode persistence
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole('button', { name: 'Switch theme to Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -112,22 +131,18 @@ test.describe('Phase 1 Frontend Foundation', () => {
     for (const vp of VIEWPORTS) {
       test(`passes axe & zero overflow at ${vp.name} in ${theme} mode`, async ({
         browser,
-      }, testInfo) => {
+      }) => {
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
+          serviceWorkers: 'block',
         });
         const page = await context.newPage();
         const consoleErrors: string[] = [];
         const pageErrors: string[] = [];
-        page.on('console', (msg) => {
-          if (msg.type() === 'error' || msg.type() === 'warning') {
-            consoleErrors.push(`${msg.type()}: ${msg.text()}`);
-          }
-        });
-        page.on('pageerror', (err) => pageErrors.push(err.message));
+        attachConsoleListeners(page, consoleErrors, pageErrors);
 
         try {
-          await page.goto(`/?theme=${theme}`);
+          await page.goto(`/foundation?theme=${theme}`);
           // Wait via DOM text before running AxeBuilder so Firefox does not hit Playwright locator/axe tree crashes.
           await page.waitForFunction(
             () =>
@@ -137,16 +152,6 @@ test.describe('Phase 1 Frontend Foundation', () => {
           await assertClean(page, consoleErrors, pageErrors);
           await expect(page.getByText('Healthy')).toBeVisible();
           await expect(page.getByText('Connected')).toBeVisible();
-
-          if (
-            testInfo.project.name === 'chromium' &&
-            (vp.name === '390' || vp.name === '1440')
-          ) {
-            await page.screenshot({
-              path: `../design/screenshots/phase-1/foundation-${theme}-${vp.name}.png`,
-              fullPage: true,
-            });
-          }
         } finally {
           await context.close();
         }

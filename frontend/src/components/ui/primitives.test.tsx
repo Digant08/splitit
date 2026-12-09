@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../App';
 import { ThemeProvider } from '../../context/ThemeContext';
+import { AuthProvider } from '../../context/AuthContext';
 import { formatINR, formatISTDateTime } from '../../lib/format';
 import {
   Avatar,
@@ -105,11 +106,13 @@ describe('Design system primitives', () => {
       <ThemeProvider>
         <MotionConfig reducedMotion="always">
           <QueryClientProvider client={queryClient}>
-            <ToastProvider>
-              <MemoryRouter>
-                <AppRoutes />
-              </MemoryRouter>
-            </ToastProvider>
+            <AuthProvider>
+              <ToastProvider>
+                <MemoryRouter initialEntries={['/foundation']}>
+                  <AppRoutes />
+                </MemoryRouter>
+              </ToastProvider>
+            </AuthProvider>
           </QueryClientProvider>
         </MotionConfig>
       </ThemeProvider>

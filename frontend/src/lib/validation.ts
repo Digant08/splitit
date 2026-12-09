@@ -1,0 +1,88 @@
+import { z } from 'zod';
+
+export const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+const ALLOWED_AVATAR_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_AVATAR_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
+export const passwordRuleSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be 128 characters or fewer')
+  .regex(/[a-zA-Z]/, 'Include at least one letter')
+  .regex(/[0-9]/, 'Include at least one number');
+
+export const signupSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Enter your name (at least 2 characters)')
+    .max(120, 'Name must be 120 characters or fewer'),
+  email: z.string().trim().email('Enter a valid email address'),
+  password: passwordRuleSchema,
+});
+
+export const otpSchema = z.object({
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit verification code'),
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().email('Enter your verified email address'),
+  password: z.string().min(1, 'Enter your password'),
+});
+
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: passwordRuleSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export const profileSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(2, 'Display name must be at least 2 characters')
+    .max(120, 'Display name must be 120 characters or fewer'),
+  upiId: z
+    .string()
+    .trim()
+    .refine(
+      (val) => val === '' || /^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$/.test(val),
+      'Enter a valid UPI ID such as name@okaxis'
+    ),
+});
+
+export function validateAvatarFile(file: File): string | null {
+  const dotIdx = file.name.lastIndexOf('.');
+  const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : '';
+  if (!ALLOWED_AVATAR_EXTENSIONS.has(ext)) {
+    return 'Choose a JPG, PNG, or WebP image.';
+  }
+  if (!ALLOWED_AVATAR_MIME_TYPES.has(file.type.toLowerCase())) {
+    return 'Unsupported file type. Upload a JPG, PNG, or WebP image.';
+  }
+  if (file.size <= 0) {
+    return 'Selected file is empty.';
+  }
+  if (file.size > MAX_AVATAR_BYTES) {
+    return 'Avatar image must be 5 MB or smaller.';
+  }
+  return null;
+}
+
+export type SignupFormValues = z.infer<typeof signupSchema>;
+export type OtpFormValues = z.infer<typeof otpSchema>;
+export type LoginFormValues = z.infer<typeof loginSchema>;
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
+export type ProfileFormValues = z.infer<typeof profileSchema>;

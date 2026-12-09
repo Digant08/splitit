@@ -9,9 +9,12 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
 
+export type ToastTone = 'default' | 'success' | 'danger';
+
 export interface ToastPayload {
   id: string;
   message: string;
+  tone?: ToastTone;
   actionLabel?: string;
   onAction?: () => void;
 }
@@ -61,6 +64,12 @@ export function useToast(): ToastContextValue {
   return ctx;
 }
 
+const TONE_BORDER: Record<ToastTone, string> = {
+  default: 'border-[var(--border-strong)]',
+  success: 'border-[var(--positive-fg)]/60',
+  danger: 'border-[var(--negative-fg)]/60',
+};
+
 export function ToastViewport() {
   const { toasts, dismissToast } = useToast();
   const reduced = useReducedMotion();
@@ -68,18 +77,18 @@ export function ToastViewport() {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed bottom-5 right-3 left-3 sm:left-auto sm:w-96 z-50 flex flex-col gap-2"
+      className="pointer-events-none fixed bottom-20 lg:bottom-5 right-3 left-3 sm:left-auto sm:w-96 z-50 flex flex-col gap-2"
     >
       <AnimatePresence>
         {toasts.map((toast) => (
           <motion.div
             key={toast.id}
             role="status"
-            initial={reduced ? false : { opacity: 0, x: 20, scale: 0.98 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={reduced ? undefined : { opacity: 0, x: 20 }}
-            transition={{ duration: reduced ? 0 : 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-raised)] px-4 py-3 text-sm font-medium text-[var(--text-primary)] shadow-2xl"
+            initial={reduced ? false : { x: 16 }}
+            animate={{ x: 0 }}
+            exit={reduced ? undefined : { opacity: 0, x: 16 }}
+            transition={{ duration: reduced ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className={`pointer-events-auto flex items-center justify-between gap-3 rounded-[var(--radius-control)] border ${TONE_BORDER[toast.tone ?? 'default']} bg-[var(--bg-raised)] px-4 py-3 text-sm font-medium text-[var(--text-primary)] shadow-2xl`}
           >
             <span className="min-w-0 flex-1 leading-snug">{toast.message}</span>
             <div className="flex items-center gap-1.5 shrink-0">

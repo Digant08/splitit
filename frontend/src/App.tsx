@@ -1,14 +1,20 @@
-import { Suspense, lazy } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui';
+import { AuthProvider, GuestOnlyRoute, ProtectedRoute } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
-
-const FoundationPage = lazy(() =>
-  import('./pages/FoundationPage').then((m) => ({ default: m.FoundationPage }))
-);
+import { AuthCallbackPage } from './pages/AuthCallbackPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { FoundationPage } from './pages/FoundationPage';
+import { LegalPage } from './pages/LegalPage';
+import { LoginPage } from './pages/LoginPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { SignupPage } from './pages/SignupPage';
+import { WelcomePage } from './pages/WelcomePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,24 +24,72 @@ const queryClient = new QueryClient({
   },
 });
 
-function PageFallback() {
-  return (
-    <div
-      aria-busy="true"
-      aria-label="Loading page"
-      className="min-h-dvh w-full bg-[var(--bg-canvas)]"
-    />
-  );
-}
-
 export function AppRoutes() {
   return (
-    <Suspense fallback={<PageFallback />}>
-      <Routes>
-        <Route path="/" element={<FoundationPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <GuestOnlyRoute>
+            <WelcomePage />
+          </GuestOnlyRoute>
+        }
+      />
+      <Route
+        path="/welcome"
+        element={
+          <GuestOnlyRoute>
+            <WelcomePage />
+          </GuestOnlyRoute>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <GuestOnlyRoute>
+            <SignupPage />
+          </GuestOnlyRoute>
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          <GuestOnlyRoute>
+            <LoginPage />
+          </GuestOnlyRoute>
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          <GuestOnlyRoute>
+            <ForgotPasswordPage />
+          </GuestOnlyRoute>
+        }
+      />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <ProtectedRoute>
+            <SettingsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="/foundation" element={<FoundationPage />} />
+      <Route path="/privacy" element={<LegalPage doc="privacy" />} />
+      <Route path="/terms" element={<LegalPage doc="terms" />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 
@@ -45,11 +99,13 @@ export function App() {
       <ThemeProvider>
         <MotionConfig reducedMotion="user">
           <QueryClientProvider client={queryClient}>
-            <ToastProvider>
-              <BrowserRouter>
-                <AppRoutes />
-              </BrowserRouter>
-            </ToastProvider>
+            <AuthProvider>
+              <ToastProvider>
+                <BrowserRouter>
+                  <AppRoutes />
+                </BrowserRouter>
+              </ToastProvider>
+            </AuthProvider>
           </QueryClientProvider>
         </MotionConfig>
       </ThemeProvider>

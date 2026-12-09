@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -49,6 +50,29 @@ function getSystemPrefersDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+function resolveThemeValue(
+  preference: ThemePreference,
+  systemPrefersDark: boolean
+): ResolvedTheme {
+  return preference === 'system' ? (systemPrefersDark ? 'dark' : 'light') : preference;
+}
+
+function applyResolvedThemeToDocument(resolved: ResolvedTheme) {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.setAttribute('data-theme', resolved);
+  root.style.colorScheme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', resolved === 'dark' ? '#0B1020' : '#F3F6FC');
+  }
+}
+
+// Sync initial attribute before first React paint so light/system themes never transition from dark defaults.
+applyResolvedThemeToDocument(
+  resolveThemeValue(readInitialPreference(), getSystemPrefersDark())
+);
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] =
     useState<ThemePreference>(readInitialPreference);
@@ -73,18 +97,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const resolvedTheme: ResolvedTheme =
-    preference === 'system' ? (systemPrefersDark ? 'dark' : 'light') : preference;
+  const resolvedTheme: ResolvedTheme = resolveThemeValue(preference, systemPrefersDark);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute('data-theme', resolvedTheme);
-    root.style.colorScheme = resolvedTheme;
-
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', resolvedTheme === 'dark' ? '#0B1020' : '#F3F6FC');
-    }
+  useLayoutEffect(() => {
+    applyResolvedThemeToDocument(resolvedTheme);
   }, [resolvedTheme]);
 
   const setPreference = useCallback((next: ThemePreference) => {
