@@ -28,11 +28,16 @@ from app.db.models import (
     Friendship,
     Group,
     GroupMember,
+    Invite,
     Notification,
     Profile,
     Settlement,
 )
 from app.db.session import get_db
+from app.domain.balances import (
+    compute_direct_friend_balances,
+    compute_group_balances_map,
+)
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -337,6 +342,7 @@ async def export_my_data(
 async def _user_has_ledger_references(db: AsyncSession, user_id: UUID) -> bool:
     checks = (
         select(func.count()).select_from(Group).where(Group.created_by == user_id),
+        select(func.count()).select_from(Invite).where(Invite.created_by == user_id),
         select(func.count()).select_from(Expense).where(Expense.created_by == user_id),
         select(func.count())
         .select_from(ExpensePayer)
@@ -374,7 +380,7 @@ async def delete_my_account(
     uid = current_user.id
     profile = current_user.profile
 
-    # Ensure zero net group balance before allowing account deletion
+    # Ensure zero net group balance and zero direct 1:1 balance before account deletion
     active_group_ids = (
         await db.scalars(
             select(GroupMember.group_id).where(
@@ -383,60 +389,34 @@ async def delete_my_account(
             )
         )
     ).all()
+    group_balances = await compute_group_balances_map(db, active_group_ids)
     for gid in active_group_ids:
-        paid_sum = (
-            await db.scalar(
-                select(func.coalesce(func.sum(ExpensePayer.amount_paise), 0))
-                .join(Expense, Expense.id == ExpensePayer.expense_id)
-                .where(
-                    Expense.group_id == gid,
-                    Expense.deleted_at.is_(None),
-                    ExpensePayer.deleted_at.is_(None),
-                    ExpensePayer.user_id == uid,
-                )
-            )
-            or 0
-        )
-        owed_sum = (
-            await db.scalar(
-                select(func.coalesce(func.sum(ExpenseSplit.amount_paise), 0))
-                .join(Expense, Expense.id == ExpenseSplit.expense_id)
-                .where(
-                    Expense.group_id == gid,
-                    Expense.deleted_at.is_(None),
-                    ExpenseSplit.deleted_at.is_(None),
-                    ExpenseSplit.user_id == uid,
-                )
-            )
-            or 0
-        )
-        settled_out = (
-            await db.scalar(
-                select(func.coalesce(func.sum(Settlement.amount_paise), 0)).where(
-                    Settlement.group_id == gid,
-                    Settlement.deleted_at.is_(None),
-                    Settlement.from_user_id == uid,
-                )
-            )
-            or 0
-        )
-        settled_in = (
-            await db.scalar(
-                select(func.coalesce(func.sum(Settlement.amount_paise), 0)).where(
-                    Settlement.group_id == gid,
-                    Settlement.deleted_at.is_(None),
-                    Settlement.to_user_id == uid,
-                )
-            )
-            or 0
-        )
-        net_paise = paid_sum - owed_sum + settled_out - settled_in
-        if net_paise != 0:
+        if group_balances.get(gid, {}).get(uid, 0) != 0:
             raise ApiError(
                 409,
                 "outstanding_balance",
                 "Settle all outstanding group balances before deleting your account.",
             )
+
+    friend_rows = (
+        await db.scalars(
+            select(Friendship).where(
+                Friendship.deleted_at.is_(None),
+                or_(Friendship.requester_id == uid, Friendship.addressee_id == uid),
+            )
+        )
+    ).all()
+    peer_ids = [
+        row.addressee_id if row.requester_id == uid else row.requester_id
+        for row in friend_rows
+    ]
+    direct_balances = await compute_direct_friend_balances(db, uid, peer_ids)
+    if any(bal != 0 for bal in direct_balances.values()):
+        raise ApiError(
+            409,
+            "outstanding_balance",
+            "Settle all outstanding friend balances before deleting your account.",
+        )
 
     avatar_path = _extract_storage_object_path(profile.avatar_url, settings.SUPABASE_URL)
     if avatar_path:
