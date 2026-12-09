@@ -13,3 +13,4 @@ cryptography==51.0.1
 cffi==2.1.1
 pycparser==3.12
 python-multipart==0.0.34
+fpdf2==2.9.0
