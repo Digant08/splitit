@@ -145,3 +145,25 @@ def test_pairwise_vs_simplified_debts_and_upi_deep_link() -> None:
     assert "pa=aarav%40okaxis" in upi_url
     assert "am=123.50" in upi_url
     assert "cu=INR" in upi_url
+
+
+@given(
+    total_paise=st.integers(min_value=1, max_value=5_000_000),
+    attendance=st.lists(
+        st.integers(min_value=0, max_value=31),
+        min_size=1,
+        max_size=12,
+    ),
+)
+def test_property_mess_attendance_shares_preserve_total(
+    total_paise: int,
+    attendance: list[int],
+) -> None:
+    if sum(attendance) == 0:
+        attendance = [1, *attendance[1:]]
+    shares = {f"m{idx}": days for idx, days in enumerate(attendance) if days > 0}
+    result = split_shares(total_paise, shares)
+    assert sum(result.values()) == total_paise
+    assert all(val >= 0 for val in result.values())
+    if total_paise >= sum(shares.values()):
+        assert all(val > 0 for val in result.values())

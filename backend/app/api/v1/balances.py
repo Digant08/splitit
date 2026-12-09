@@ -327,12 +327,12 @@ async def get_overall_balances(
     )
 
 
-@group_plan_router.get("/{group_id}/settle-up-plan", response_model=GroupSettleUpPlanOut)
-async def get_group_settle_up_plan(
+async def build_group_settle_up_plan(
+    db: AsyncSession,
+    *,
     group_id: UUID,
-    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-    simplify: Annotated[bool | None, Query()] = None,
+    caller_id: UUID,
+    simplify: bool | None = None,
 ) -> GroupSettleUpPlanOut:
     """Compute member balances, Totals stats, and simplified or pairwise payments."""
     row = (
@@ -343,7 +343,7 @@ async def get_group_settle_up_plan(
                 and_(
                     Group.id == group_id,
                     Group.deleted_at.is_(None),
-                    GroupMember.user_id == current_user.id,
+                    GroupMember.user_id == caller_id,
                     GroupMember.deleted_at.is_(None),
                 )
             )
@@ -509,7 +509,7 @@ async def get_group_settle_up_plan(
         group_simplify_debts=group.simplify_debts,
         effective_simplify=effective_simplify,
         my_role=caller_membership.role,
-        my_net_paise=net_map.get(str(current_user.id), 0),
+        my_net_paise=net_map.get(str(caller_id), 0),
         total_spend_paise=total_spend,
         total_settled_paise=total_settled,
         expense_count=len(expenses),
@@ -519,4 +519,20 @@ async def get_group_settle_up_plan(
         simplified_payments=simplified,
         pairwise_payments=pairwise,
         category_totals=category_totals,
+    )
+
+
+@group_plan_router.get("/{group_id}/settle-up-plan", response_model=GroupSettleUpPlanOut)
+async def get_group_settle_up_plan(
+    group_id: UUID,
+    current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    simplify: Annotated[bool | None, Query()] = None,
+) -> GroupSettleUpPlanOut:
+    """Compute member balances, Totals stats, and simplified or pairwise payments."""
+    return await build_group_settle_up_plan(
+        db,
+        group_id=group_id,
+        caller_id=current_user.id,
+        simplify=simplify,
     )

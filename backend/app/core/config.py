@@ -17,6 +17,15 @@ class Settings(BaseSettings):
     JWKS_CACHE_TTL_SECONDS: int = 300
     AVATAR_MAX_BYTES: int = 5 * 1024 * 1024
     RECEIPT_MAX_BYTES: int = 5 * 1024 * 1024
+    CRON_SECRET: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "no-reply@splitit.app"
+    SMTP_USE_TLS: bool = True
+    RESEND_API_KEY: str = ""
+    RESEND_FROM: str = ""
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),

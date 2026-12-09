@@ -684,6 +684,120 @@ async def list_expenses(
     return ExpenseListOut(expenses=hydrated, next_cursor=next_cursor)
 
 
+async def create_validated_expense(
+    db: AsyncSession,
+    *,
+    creator_profile: Profile,
+    group_id: UUID | None,
+    description: str,
+    category: ExpenseCategory,
+    split_type: SplitType,
+    amount_paise: int,
+    occurred_at: datetime,
+    notes: str,
+    payers: list[PayerIn],
+    splits: list[SplitIn],
+    effective_key: str | None = None,
+    activity_action: str = "expense_created",
+    extra_metadata: dict[str, Any] | None = None,
+) -> tuple[Expense, bool]:
+    """Validate payers/splits/scope and persist expense, activity, and notifications."""
+    resolved_payers = resolve_payers(
+        amount_paise,
+        [(item.user_id, item.amount_paise) for item in payers],
+    )
+    resolved_splits = resolve_splits(
+        amount_paise,
+        split_type,
+        [
+            SplitInputItem(
+                user_id=item.user_id,
+                amount_paise=item.amount_paise,
+                percentage_bp=item.percentage_bp,
+                shares=item.shares,
+            )
+            for item in splits
+        ],
+    )
+
+    participant_ids = {p.user_id for p in resolved_payers} | {
+        s.user_id for s in resolved_splits
+    }
+    group = await authorize_expense_scope(
+        db,
+        caller_id=creator_profile.id,
+        group_id=group_id,
+        participant_ids=participant_ids,
+    )
+
+    expense = Expense(
+        group_id=group_id,
+        created_by=creator_profile.id,
+        description=description,
+        category=category,
+        split_type=split_type,
+        amount_paise=amount_paise,
+        occurred_at=as_utc(occurred_at),
+        notes=notes,
+        idempotency_key=effective_key,
+    )
+    db.add(expense)
+    await db.flush()
+
+    for payer in resolved_payers:
+        db.add(
+            ExpensePayer(
+                expense_id=expense.id,
+                user_id=payer.user_id,
+                amount_paise=payer.amount_paise,
+            )
+        )
+    for split in resolved_splits:
+        db.add(
+            ExpenseSplit(
+                expense_id=expense.id,
+                user_id=split.user_id,
+                amount_paise=split.amount_paise,
+                percentage_bp=split.percentage_bp,
+                shares=split.shares,
+            )
+        )
+
+    await _record_expense_activity_and_notifications(
+        db,
+        expense=expense,
+        group=group,
+        actor=creator_profile,
+        action=activity_action,
+        participant_ids=participant_ids | {creator_profile.id},
+        title=(
+            "Mess bill split added"
+            if activity_action == "mess_bill_finalized"
+            else "Recurring expense logged"
+            if activity_action == "recurring_triggered"
+            else "New expense added"
+        ),
+        body=f"{creator_profile.full_name} added “{expense.description}”.",
+        extra_metadata=extra_metadata,
+    )
+
+    await db.flush()
+    await db.refresh(expense)
+
+    is_admin = False
+    if group is not None:
+        membership = await db.scalar(
+            select(GroupMember).where(
+                GroupMember.group_id == group.id,
+                GroupMember.user_id == creator_profile.id,
+                GroupMember.deleted_at.is_(None),
+            )
+        )
+        is_admin = bool(membership and membership.role == "admin")
+
+    return expense, is_admin
+
+
 @router.post(
     "",
     response_model=ExpenseDetailOut,
@@ -734,91 +848,20 @@ async def create_expense(
                 admin_client=admin_client if existing.receipt_path else None,
             )
 
-    resolved_payers = resolve_payers(
-        payload.amount_paise,
-        [(item.user_id, item.amount_paise) for item in payload.payers],
-    )
-    resolved_splits = resolve_splits(
-        payload.amount_paise,
-        payload.split_type,
-        [
-            SplitInputItem(
-                user_id=item.user_id,
-                amount_paise=item.amount_paise,
-                percentage_bp=item.percentage_bp,
-                shares=item.shares,
-            )
-            for item in payload.splits
-        ],
-    )
-
-    participant_ids = {p.user_id for p in resolved_payers} | {
-        s.user_id for s in resolved_splits
-    }
-    group = await authorize_expense_scope(
+    expense, is_admin = await create_validated_expense(
         db,
-        caller_id=current_user.id,
+        creator_profile=current_user.profile,
         group_id=payload.group_id,
-        participant_ids=participant_ids,
-    )
-
-    expense = Expense(
-        group_id=payload.group_id,
-        created_by=current_user.id,
         description=payload.description,
         category=payload.category,
         split_type=payload.split_type,
         amount_paise=payload.amount_paise,
-        occurred_at=as_utc(payload.occurred_at),
+        occurred_at=payload.occurred_at,
         notes=payload.notes,
-        idempotency_key=effective_key,
+        payers=payload.payers,
+        splits=payload.splits,
+        effective_key=effective_key,
     )
-    db.add(expense)
-    await db.flush()
-
-    for payer in resolved_payers:
-        db.add(
-            ExpensePayer(
-                expense_id=expense.id,
-                user_id=payer.user_id,
-                amount_paise=payer.amount_paise,
-            )
-        )
-    for split in resolved_splits:
-        db.add(
-            ExpenseSplit(
-                expense_id=expense.id,
-                user_id=split.user_id,
-                amount_paise=split.amount_paise,
-                percentage_bp=split.percentage_bp,
-                shares=split.shares,
-            )
-        )
-
-    await _record_expense_activity_and_notifications(
-        db,
-        expense=expense,
-        group=group,
-        actor=current_user.profile,
-        action="expense_created",
-        participant_ids=participant_ids | {current_user.id},
-        title="New expense added",
-        body=f"{current_user.profile.full_name} added “{expense.description}”.",
-    )
-
-    await db.flush()
-    await db.refresh(expense)
-
-    is_admin = False
-    if group is not None:
-        membership = await db.scalar(
-            select(GroupMember).where(
-                GroupMember.group_id == group.id,
-                GroupMember.user_id == current_user.id,
-                GroupMember.deleted_at.is_(None),
-            )
-        )
-        is_admin = bool(membership and membership.role == "admin")
 
     return await _build_expense_detail(
         db,

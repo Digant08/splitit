@@ -106,6 +106,16 @@ def _build_activity_summary(
         return f"{actor_name} removed a settlement record{amount_str}"
     if action == "settlement_restored":
         return f"{actor_name} restored a settlement record{amount_str}"
+    if action == "recurring_triggered":
+        label = description or "Expense"
+        return f"{actor_name} logged recurring expense “{label}”{amount_str}"
+    if action == "mess_bill_finalized":
+        month = str(metadata.get("cycle_month") or "").strip()
+        prefix = f" ({month})" if month else ""
+        return f"{actor_name} finalized mess bill{prefix}{amount_str}"
+    if action == "reminder_sent":
+        to_name = str(metadata.get("recipient_name") or "member")
+        return f"{actor_name} sent a payment reminder to {to_name}{amount_str}"
     return f"{actor_name} updated {group_name or 'SplitIt'}"
 
 
