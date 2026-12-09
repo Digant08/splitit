@@ -16,11 +16,28 @@ class SlidingWindowRateLimiter:
     def __init__(self) -> None:
         self._buckets: dict[str, deque[float]] = defaultdict(deque)
         self._lock = asyncio.Lock()
+        self._checks_since_sweep = 0
+
+    def _evict_expired_buckets(self, now: float) -> None:
+        """Prune idle buckets so memory stays bounded under high key churn."""
+        max_window = 3600.0
+        stale_keys = [
+            bucket_key
+            for bucket_key, dq in self._buckets.items()
+            if not dq or (now - dq[-1]) > max_window
+        ]
+        for bucket_key in stale_keys:
+            self._buckets.pop(bucket_key, None)
 
     async def check(self, key: str, max_requests: int, window_seconds: int) -> None:
         now = time.monotonic()
         cutoff = now - window_seconds
         async with self._lock:
+            self._checks_since_sweep += 1
+            if self._checks_since_sweep >= 256 and len(self._buckets) > 256:
+                self._evict_expired_buckets(now)
+                self._checks_since_sweep = 0
+
             bucket = self._buckets[key]
             while bucket and bucket[0] <= cutoff:
                 bucket.popleft()
@@ -36,6 +53,7 @@ class SlidingWindowRateLimiter:
 
     def clear(self) -> None:
         self._buckets.clear()
+        self._checks_since_sweep = 0
 
 
 rate_limiter = SlidingWindowRateLimiter()
