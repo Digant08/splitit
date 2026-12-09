@@ -1,22 +1,33 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
+  ArrowRight,
   CheckCircle2,
   Database,
   IndianRupee,
+  Link2,
+  Plus,
   Settings,
   ShieldCheck,
+  UserPlus,
   Users,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { BalanceLabel } from '../components/groups/BalanceLabel';
+import { CreateGroupSheet } from '../components/groups/CreateGroupSheet';
 import { AppShell } from '../components/layout/AppShell';
-import { Avatar, Button, Card, SkeletonCard } from '../components/ui';
+import { Avatar, AvatarStack, Button, Card, SkeletonCard } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { fetchApiHealth, fetchDbHealth } from '../lib/api';
+import { fetchApiHealth, fetchDbHealth, fetchFriends, fetchGroups } from '../lib/api';
 import { formatINR } from '../lib/format';
+import { getGroupTypeMeta } from '../lib/groupTypes';
 
 export function DashboardPage() {
-  const { profile, profileLoading, profileError, refetchProfile } = useAuth();
+  const { profile, profileLoading, profileError, refetchProfile, accessToken } =
+    useAuth();
+  const navigate = useNavigate();
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
 
   const apiHealth = useQuery({
     queryKey: ['health', 'api'],
@@ -30,6 +41,29 @@ export function DashboardPage() {
     retry: false,
   });
 
+  const groupsQuery = useQuery({
+    queryKey: ['groups', false],
+    queryFn: () => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return fetchGroups(accessToken, false);
+    },
+    enabled: Boolean(accessToken),
+  });
+
+  const friendsQuery = useQuery({
+    queryKey: ['friends'],
+    queryFn: () => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return fetchFriends(accessToken);
+    },
+    enabled: Boolean(accessToken),
+  });
+
+  const groupsNet = groupsQuery.data?.total_net_paise ?? 0;
+  const friendsNet = friendsQuery.data?.direct_net_paise ?? 0;
+  const overallNetPaise = groupsNet + friendsNet;
+  const activeGroups = groupsQuery.data?.groups ?? [];
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -40,13 +74,24 @@ export function DashboardPage() {
               Verified account active in Indian Rupees (₹).
             </p>
           </div>
-          <Link
-            to="/settings"
-            className="theme-focus inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-4 text-sm font-semibold hover:bg-[var(--bg-raised)]"
-          >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-            <span>Profile &amp; Settings</span>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              size="md"
+              leftIcon={<Link2 className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => navigate('/join')}
+            >
+              Join invite
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setCreateGroupOpen(true)}
+            >
+              New group
+            </Button>
+          </div>
         </div>
 
         {profileLoading ? (
@@ -90,7 +135,7 @@ export function DashboardPage() {
                       Overall net balance
                     </p>
                     <p className="font-display text-2xl font-bold tabular-nums text-[var(--text-hero)]">
-                      {formatINR(0)}
+                      {formatINR(overallNetPaise)}
                     </p>
                   </div>
                 </div>
@@ -117,70 +162,187 @@ export function DashboardPage() {
               </Card>
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Card padding="md" className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Users className="h-4 w-4" aria-hidden="true" />
-                      <span>Groups &amp; Expenses</span>
-                    </span>
-                    <span className="rounded-full bg-[var(--sky-soft-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--sky-soft-fg)]">
-                      Phase 3–5
-                    </span>
-                  </div>
-                  <p className="font-display text-base font-bold">Ready for groups</p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Group creation, invites, splits &amp; settle-up activate next.
-                  </p>
-                </Card>
+                <Link
+                  to="/groups"
+                  className="theme-focus block rounded-[var(--radius-card)]"
+                >
+                  <Card
+                    padding="md"
+                    className="h-full space-y-1.5 transition-colors hover:border-[var(--border-strong)]"
+                  >
+                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <Users className="h-4 w-4" aria-hidden="true" />
+                        <span>Active Groups</span>
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </div>
+                    <p className="font-display text-xl font-bold">
+                      {groupsQuery.data?.active_groups_count ?? 0}{' '}
+                      {(groupsQuery.data?.active_groups_count ?? 0) === 1
+                        ? 'group'
+                        : 'groups'}
+                    </p>
+                    <p className="text-xs">
+                      <BalanceLabel paise={groupsNet} />
+                    </p>
+                  </Card>
+                </Link>
 
-                <Card padding="md" className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Activity className="h-4 w-4" aria-hidden="true" />
-                      <span>FastAPI Auth API</span>
-                    </span>
-                    <span className="rounded-full bg-[var(--positive-soft-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--positive-soft-fg)]">
-                      {apiHealth.isSuccess ? 'Healthy' : 'Checking'}
-                    </span>
-                  </div>
-                  <p className="font-display text-base font-bold">
-                    {apiHealth.data
-                      ? `${apiHealth.data.service} v${apiHealth.data.version}`
-                      : 'JWT verified'}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    ES256 JWKS + verified email check
-                  </p>
-                </Card>
+                <Link
+                  to="/friends"
+                  className="theme-focus block rounded-[var(--radius-card)]"
+                >
+                  <Card
+                    padding="md"
+                    className="h-full space-y-1.5 transition-colors hover:border-[var(--border-strong)]"
+                  >
+                    <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <UserPlus className="h-4 w-4" aria-hidden="true" />
+                        <span>Friends (1:1)</span>
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </div>
+                    <p className="font-display text-xl font-bold">
+                      {friendsQuery.data?.friends.length ?? 0}{' '}
+                      {(friendsQuery.data?.friends.length ?? 0) === 1
+                        ? 'friend'
+                        : 'friends'}
+                    </p>
+                    <p className="text-xs">
+                      <BalanceLabel paise={friendsNet} zeroLabel="Settled 1:1" />
+                    </p>
+                  </Card>
+                </Link>
 
                 <Card padding="md" className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                     <span className="inline-flex items-center gap-1.5 font-semibold">
                       <Database className="h-4 w-4" aria-hidden="true" />
-                      <span>Supabase Postgres</span>
+                      <span>API &amp; Postgres</span>
                     </span>
                     <span className="rounded-full bg-[var(--positive-soft-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--positive-soft-fg)]">
-                      {dbHealth.isSuccess ? 'Connected' : 'Checking'}
+                      {apiHealth.isSuccess && dbHealth.isSuccess
+                        ? 'Healthy · Connected'
+                        : 'Checking'}
                     </span>
                   </div>
-                  <p className="font-display text-base font-bold">
-                    {dbHealth.data?.dialect ?? 'postgresql'}
+                  <p className="font-display text-base font-bold flex items-center gap-1.5">
+                    <Activity
+                      className="h-4 w-4 text-[var(--positive-fg)]"
+                      aria-hidden="true"
+                    />
+                    <span>{dbHealth.data?.dialect ?? 'postgresql'} connected</span>
                   </p>
-                  <p className="text-xs text-[var(--text-muted)]">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
                     <Link
                       to="/foundation"
                       className="theme-focus inline-flex items-center gap-1 text-[var(--positive-fg)] hover:underline"
                     >
                       <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>View system primitives</span>
+                      <span>Stack health</span>
                     </Link>
-                  </p>
+                    <Link
+                      to="/settings"
+                      className="theme-focus inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline"
+                    >
+                      <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Settings</span>
+                    </Link>
+                  </div>
                 </Card>
               </div>
+
+              {/* Recent Active Groups */}
+              <section aria-labelledby="recent-groups-heading" className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2
+                    id="recent-groups-heading"
+                    className="font-display text-lg font-bold"
+                  >
+                    Your groups
+                  </h2>
+                  <Link
+                    to="/groups"
+                    className="theme-focus inline-flex min-h-[44px] items-center gap-1 text-xs font-bold text-[var(--positive-fg)] hover:underline"
+                  >
+                    <span>View all groups</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+
+                {activeGroups.length === 0 ? (
+                  <Card
+                    padding="lg"
+                    className="flex flex-wrap items-center justify-between gap-4"
+                  >
+                    <div className="space-y-1">
+                      <p className="font-display text-base font-bold">
+                        No active groups yet
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        Start a trip, hostel room, or mess group — or join using an invite
+                        code.
+                      </p>
+                    </div>
+                    <Button variant="primary" onClick={() => setCreateGroupOpen(true)}>
+                      Create group
+                    </Button>
+                  </Card>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {activeGroups.slice(0, 4).map((group) => {
+                      const meta = getGroupTypeMeta(group.group_type);
+                      const TypeIcon = meta.Icon;
+                      return (
+                        <Link
+                          key={group.id}
+                          to={`/groups/${group.id}`}
+                          className="theme-focus block rounded-[var(--radius-card)]"
+                        >
+                          <Card
+                            padding="md"
+                            className="space-y-3 transition-colors hover:border-[var(--border-strong)]"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                style={meta.badgeStyle}
+                                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                              >
+                                <TypeIcon className="h-3 w-3" aria-hidden="true" />
+                                <span>{meta.label}</span>
+                              </span>
+                              <AvatarStack
+                                names={group.preview_members.map((m) => m.full_name)}
+                              />
+                            </div>
+                            <div className="flex items-baseline justify-between gap-2">
+                              <h3 className="truncate font-display text-base font-bold">
+                                {group.name}
+                              </h3>
+                              <BalanceLabel
+                                paise={group.my_net_paise}
+                                className="text-xs shrink-0"
+                              />
+                            </div>
+                          </Card>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             </>
           )
         )}
       </div>
+
+      <CreateGroupSheet
+        open={createGroupOpen}
+        onClose={() => setCreateGroupOpen(false)}
+        onCreated={(group) => navigate(`/groups/${group.id}`)}
+      />
     </AppShell>
   );
 }

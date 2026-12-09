@@ -267,6 +267,36 @@ async function installMockAuthAndMe(
     });
   });
 
+  await page.route('**/api/v1/groups**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        groups: [],
+        total_net_paise: 0,
+        you_are_owed_paise: 0,
+        you_owe_paise: 0,
+        active_groups_count: 0,
+        archived_groups_count: 0,
+      }),
+    });
+  });
+
+  await page.route('**/api/v1/friends**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        friends: [],
+        incoming_requests: [],
+        outgoing_requests: [],
+        direct_net_paise: 0,
+        direct_owed_to_you_paise: 0,
+        direct_you_owe_paise: 0,
+      }),
+    });
+  });
+
   return state;
 }
 
@@ -376,7 +406,7 @@ test.describe('Phase 2 Auth & Profile Flows', () => {
     await verifyBtn.click();
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByText('Welcome, Aarav Mehta')).toBeVisible();
-    await expect(page.getByText('₹0.00')).toBeVisible();
+    await expect(page.getByText('₹0.00', { exact: true })).toBeVisible();
 
     if (testInfo.project.name === 'chromium') {
       await page.waitForFunction(

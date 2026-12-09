@@ -145,3 +145,320 @@ export function deleteMyAccount(
     headers: authHeaders(accessToken),
   });
 }
+
+export type GroupTypeDto = 'room' | 'trip' | 'mess' | 'club' | 'other';
+export type MemberRoleDto = 'admin' | 'member';
+export type InviteStatusDto = 'active' | 'expired' | 'revoked' | 'archived';
+export type FriendDirectionDto = 'accepted' | 'incoming' | 'outgoing';
+
+export interface MemberPreviewDto {
+  user_id: string;
+  full_name: string;
+  avatar_url: string | null;
+}
+
+export interface GroupSummaryDto {
+  id: string;
+  name: string;
+  group_type: GroupTypeDto;
+  simplify_debts: boolean;
+  archived_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  my_role: MemberRoleDto;
+  my_net_paise: number;
+  total_spend_paise: number;
+  member_count: number;
+  preview_members: MemberPreviewDto[];
+}
+
+export interface GroupsOverviewDto {
+  groups: GroupSummaryDto[];
+  total_net_paise: number;
+  you_are_owed_paise: number;
+  you_owe_paise: number;
+  active_groups_count: number;
+  archived_groups_count: number;
+}
+
+export interface GroupMemberDto {
+  user_id: string;
+  email: string;
+  full_name: string;
+  upi_id: string | null;
+  avatar_url: string | null;
+  role: MemberRoleDto;
+  net_paise: number;
+  joined_at: string;
+}
+
+export interface InviteDto {
+  id: string;
+  group_id: string;
+  code: string;
+  invite_path: string;
+  created_by: string;
+  expires_at: string;
+  revoked_at: string | null;
+  status: InviteStatusDto;
+  created_at: string;
+}
+
+export interface GroupDetailDto {
+  id: string;
+  name: string;
+  group_type: GroupTypeDto;
+  simplify_debts: boolean;
+  archived_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  my_role: MemberRoleDto;
+  my_net_paise: number;
+  total_spend_paise: number;
+  members: GroupMemberDto[];
+  invites: InviteDto[];
+}
+
+export interface InvitePreviewDto {
+  code: string;
+  group_id: string;
+  group_name: string;
+  group_type: GroupTypeDto;
+  member_count: number;
+  created_by_name: string;
+  expires_at: string;
+  status: InviteStatusDto;
+  is_already_member: boolean;
+}
+
+export interface FriendPeerDto {
+  friendship_id: string;
+  user_id: string;
+  email: string;
+  full_name: string;
+  upi_id: string | null;
+  avatar_url: string | null;
+  status: string;
+  direction: FriendDirectionDto;
+  direct_net_paise: number;
+  shared_groups_count: number;
+  created_at: string;
+}
+
+export interface FriendsOverviewDto {
+  friends: FriendPeerDto[];
+  incoming_requests: FriendPeerDto[];
+  outgoing_requests: FriendPeerDto[];
+  direct_net_paise: number;
+  direct_owed_to_you_paise: number;
+  direct_you_owe_paise: number;
+}
+
+export function fetchGroups(
+  accessToken: string,
+  includeArchived = false
+): Promise<GroupsOverviewDto> {
+  const qs = includeArchived ? '?include_archived=true' : '';
+  return requestJson<GroupsOverviewDto>(`/groups${qs}`, {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function createGroup(
+  accessToken: string,
+  payload: { name: string; group_type: GroupTypeDto; simplify_debts: boolean }
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>('/groups', {
+    method: 'POST',
+    headers: authHeaders(accessToken),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchGroupDetail(
+  accessToken: string,
+  groupId: string
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(`/groups/${encodeURIComponent(groupId)}`, {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function updateGroup(
+  accessToken: string,
+  groupId: string,
+  payload: {
+    name?: string;
+    group_type?: GroupTypeDto;
+    simplify_debts?: boolean;
+    archived?: boolean;
+  }
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(`/groups/${encodeURIComponent(groupId)}`, {
+    method: 'PATCH',
+    headers: authHeaders(accessToken),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function archiveGroup(
+  accessToken: string,
+  groupId: string
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(`/groups/${encodeURIComponent(groupId)}/archive`, {
+    method: 'POST',
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function unarchiveGroup(
+  accessToken: string,
+  groupId: string
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(`/groups/${encodeURIComponent(groupId)}/unarchive`, {
+    method: 'POST',
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function leaveGroup(
+  accessToken: string,
+  groupId: string
+): Promise<{ left: boolean; group_id: string }> {
+  return requestJson<{ left: boolean; group_id: string }>(
+    `/groups/${encodeURIComponent(groupId)}/leave`,
+    {
+      method: 'POST',
+      headers: authHeaders(accessToken),
+    }
+  );
+}
+
+export function addGroupMember(
+  accessToken: string,
+  groupId: string,
+  payload: { email: string; role?: MemberRoleDto }
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(`/groups/${encodeURIComponent(groupId)}/members`, {
+    method: 'POST',
+    headers: authHeaders(accessToken),
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateGroupMemberRole(
+  accessToken: string,
+  groupId: string,
+  memberUserId: string,
+  role: MemberRoleDto
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(
+    `/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberUserId)}`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(accessToken),
+      body: JSON.stringify({ role }),
+    }
+  );
+}
+
+export function removeGroupMember(
+  accessToken: string,
+  groupId: string,
+  memberUserId: string
+): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(
+    `/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberUserId)}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders(accessToken),
+    }
+  );
+}
+
+export function createGroupInvite(
+  accessToken: string,
+  groupId: string,
+  expiresInHours = 168
+): Promise<InviteDto> {
+  return requestJson<InviteDto>(`/groups/${encodeURIComponent(groupId)}/invites`, {
+    method: 'POST',
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({ expires_in_hours: expiresInHours }),
+  });
+}
+
+export function revokeGroupInvite(
+  accessToken: string,
+  groupId: string,
+  inviteId: string
+): Promise<InviteDto> {
+  return requestJson<InviteDto>(
+    `/groups/${encodeURIComponent(groupId)}/invites/${encodeURIComponent(inviteId)}/revoke`,
+    {
+      method: 'POST',
+      headers: authHeaders(accessToken),
+    }
+  );
+}
+
+export function previewInvite(
+  accessToken: string,
+  code: string
+): Promise<InvitePreviewDto> {
+  return requestJson<InvitePreviewDto>(`/invites/${encodeURIComponent(code)}`, {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function joinInvite(accessToken: string, code: string): Promise<GroupDetailDto> {
+  return requestJson<GroupDetailDto>(`/invites/${encodeURIComponent(code)}/join`, {
+    method: 'POST',
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function fetchFriends(accessToken: string): Promise<FriendsOverviewDto> {
+  return requestJson<FriendsOverviewDto>('/friends', {
+    headers: authHeaders(accessToken),
+  });
+}
+
+export function sendFriendRequest(
+  accessToken: string,
+  email: string
+): Promise<FriendPeerDto> {
+  return requestJson<FriendPeerDto>('/friends', {
+    method: 'POST',
+    headers: authHeaders(accessToken),
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function acceptFriendRequest(
+  accessToken: string,
+  friendshipId: string
+): Promise<FriendPeerDto> {
+  return requestJson<FriendPeerDto>(
+    `/friends/${encodeURIComponent(friendshipId)}/accept`,
+    {
+      method: 'POST',
+      headers: authHeaders(accessToken),
+    }
+  );
+}
+
+export function removeFriend(
+  accessToken: string,
+  friendshipId: string
+): Promise<{ removed: boolean; friendship_id: string }> {
+  return requestJson<{ removed: boolean; friendship_id: string }>(
+    `/friends/${encodeURIComponent(friendshipId)}`,
+    {
+      method: 'DELETE',
+      headers: authHeaders(accessToken),
+    }
+  );
+}

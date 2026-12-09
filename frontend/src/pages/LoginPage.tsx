@@ -149,6 +149,7 @@ export function LoginPage() {
             New to SplitIt?{' '}
             <Link
               to="/signup"
+              state={location.state}
               className="theme-focus font-bold text-[var(--positive-fg)] underline"
             >
               Create account with OTP

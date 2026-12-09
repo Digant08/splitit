@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, KeyRound, MailCheck, RefreshCw } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Button, Card, Input, useToast } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -27,7 +27,9 @@ export function SignupPage() {
   } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
+  const fromPath = (location.state as { from?: string } | null)?.from ?? '/dashboard';
 
   const initialVerifyEmail = searchParams.get('verify')?.trim() ?? '';
   const [step, setStep] = useState<'form' | 'otp'>(initialVerifyEmail ? 'otp' : 'form');
@@ -72,7 +74,7 @@ export function SignupPage() {
         return;
       }
       if (!result.needsEmailVerification) {
-        navigate('/dashboard', { replace: true });
+        navigate(fromPath, { replace: true });
         return;
       }
       setPendingEmail(values.email.trim().toLowerCase());
@@ -106,7 +108,7 @@ export function SignupPage() {
     try {
       await verifyEmailOtp({ email: pendingEmail, token: values.otp });
       showToast({ message: 'Email verified — welcome to SplitIt!', tone: 'success' });
-      navigate('/dashboard', { replace: true });
+      navigate(fromPath, { replace: true });
     } catch (err) {
       const remaining = Math.max(0, attemptsLeft - 1);
       setAttemptsLeft(remaining);

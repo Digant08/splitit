@@ -431,6 +431,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 
 export function GuestOnlyRoute({ children }: { children: ReactNode }) {
   const { authLoading, isAuthenticated, exitingRoute, clearExitingRoute } = useAuth();
+  const location = useLocation();
 
   useEffect(() => {
     if (exitingRoute) {
@@ -449,7 +450,12 @@ export function GuestOnlyRoute({ children }: { children: ReactNode }) {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    const rawFrom = (location.state as { from?: string } | null)?.from;
+    const target =
+      rawFrom && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+        ? rawFrom
+        : '/dashboard';
+    return <Navigate to={target} replace />;
   }
 
   return <>{children}</>;

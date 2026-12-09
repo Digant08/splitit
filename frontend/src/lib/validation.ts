@@ -80,9 +80,52 @@ export function validateAvatarFile(file: File): string | null {
   return null;
 }
 
+export const groupTypeSchema = z.enum(['room', 'trip', 'mess', 'club', 'other']);
+
+export const groupFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Group name must be at least 2 characters')
+    .max(120, 'Group name must be 120 characters or fewer'),
+  groupType: groupTypeSchema,
+  simplifyDebts: z.boolean(),
+});
+
+export const renameGroupSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Group name must be at least 2 characters')
+    .max(120, 'Group name must be 120 characters or fewer'),
+});
+
+export const emailInviteSchema = z.object({
+  email: z.string().trim().email('Enter a valid SplitIt member email'),
+});
+
+export const joinCodeSchema = z.object({
+  codeInput: z
+    .string()
+    .trim()
+    .min(4, 'Enter an invite code or paste a /join link')
+    .max(256, 'Invite input is too long'),
+});
+
+export function extractInviteCode(rawInput: string): string {
+  const trimmed = rawInput.trim();
+  const joinMatch = /\/join\/([A-Za-z0-9-]{4,32})\/?(?:[?#].*)?$/i.exec(trimmed);
+  const candidate = joinMatch?.[1] ?? trimmed;
+  return candidate.toUpperCase();
+}
+
 export type SignupFormValues = z.infer<typeof signupSchema>;
 export type OtpFormValues = z.infer<typeof otpSchema>;
 export type LoginFormValues = z.infer<typeof loginSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export type ProfileFormValues = z.infer<typeof profileSchema>;
+export type GroupFormValues = z.infer<typeof groupFormSchema>;
+export type RenameGroupValues = z.infer<typeof renameGroupSchema>;
+export type EmailInviteValues = z.infer<typeof emailInviteSchema>;
+export type JoinCodeValues = z.infer<typeof joinCodeSchema>;

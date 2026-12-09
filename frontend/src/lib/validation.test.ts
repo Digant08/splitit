@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   MAX_AVATAR_BYTES,
+  extractInviteCode,
+  groupFormSchema,
+  joinCodeSchema,
   loginSchema,
   otpSchema,
   profileSchema,
@@ -67,5 +70,29 @@ describe('Phase 2 validation schemas', () => {
       size: MAX_AVATAR_BYTES + 1,
     } as File;
     expect(validateAvatarFile(hugeFile)).toMatch(/5 MB/i);
+  });
+
+  it('validates group forms and normalizes invite links or codes', () => {
+    expect(
+      groupFormSchema.safeParse({
+        name: "Goa Sem-Break '26",
+        groupType: 'trip',
+        simplifyDebts: true,
+      }).success
+    ).toBe(true);
+
+    expect(
+      groupFormSchema.safeParse({
+        name: 'A',
+        groupType: 'trip',
+        simplifyDebts: true,
+      }).success
+    ).toBe(false);
+
+    expect(joinCodeSchema.safeParse({ codeInput: 'spl-k9p4-m2x7' }).success).toBe(true);
+    expect(extractInviteCode(' https://splitit.app/join/spl-k9p4-m2x7/ ')).toBe(
+      'SPL-K9P4-M2X7'
+    );
+    expect(extractInviteCode('goa-26-mint')).toBe('GOA-26-MINT');
   });
 });
