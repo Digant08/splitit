@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     SUPABASE_SERVICE_ROLE_KEY: str = ""
     JWKS_CACHE_TTL_SECONDS: int = 300
     AVATAR_MAX_BYTES: int = 5 * 1024 * 1024
+    RECEIPT_MAX_BYTES: int = 5 * 1024 * 1024
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),

@@ -1,6 +1,5 @@
 import re
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
@@ -18,6 +17,7 @@ from app.core.auth import (
 )
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
+from app.core.media import validate_and_read_image_upload
 from app.core.rate_limit import rate_limit_dependency
 from app.db.models import (
     ActivityLog,
@@ -42,17 +42,6 @@ from app.domain.balances import (
 router = APIRouter(prefix="/me", tags=["me"])
 
 UPI_ID_REGEX = re.compile(r"^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$")
-EXTENSION_TO_MIME = {
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-}
-MIME_TO_EXTENSION = {
-    "image/jpeg": "jpg",
-    "image/png": "png",
-    "image/webp": "webp",
-}
 
 
 class ProfileOut(BaseModel):
@@ -143,16 +132,6 @@ def _to_profile_out(profile: Profile) -> ProfileOut:
     )
 
 
-def _detect_image_mime(data: bytes) -> str | None:
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
-
-
 def _extract_storage_object_path(avatar_url: str | None, supabase_url: str) -> str | None:
     if not avatar_url or not supabase_url.strip():
         return None
@@ -209,47 +188,14 @@ async def upload_my_avatar(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> ProfileOut:
     """Upload a verified JPEG, PNG, or WebP avatar image up to 5 MB."""
-    filename = file.filename or ""
-    ext = Path(filename).suffix.lower()
-    expected_mime = EXTENSION_TO_MIME.get(ext)
-    if expected_mime is None:
-        raise ApiError(
-            400,
-            "invalid_image_type",
-            "Only JPEG, PNG, and WebP images are supported.",
-        )
-
-    declared_mime = (file.content_type or "").lower()
-    if declared_mime not in EXTENSION_TO_MIME.values() or declared_mime != expected_mime:
-        raise ApiError(
-            400,
-            "invalid_image_type",
-            "File content type must match the image extension.",
-        )
-
-    raw_bytes = await file.read(settings.AVATAR_MAX_BYTES + 1)
-    if not raw_bytes:
-        raise ApiError(400, "invalid_image", "Uploaded image file is empty.")
-    if len(raw_bytes) > settings.AVATAR_MAX_BYTES:
-        raise ApiError(
-            413,
-            "file_too_large",
-            "Avatar image must be 5 MB or smaller.",
-        )
-
-    detected_mime = _detect_image_mime(raw_bytes)
-    if detected_mime != expected_mime:
-        raise ApiError(
-            400,
-            "invalid_image_signature",
-            "Uploaded file does not match a valid JPEG, PNG, or WebP image.",
-        )
+    raw_bytes, expected_mime, canonical_ext = await validate_and_read_image_upload(
+        file, max_bytes=settings.AVATAR_MAX_BYTES, label="Avatar"
+    )
 
     previous_path = _extract_storage_object_path(
         current_user.profile.avatar_url,
         settings.SUPABASE_URL,
     )
-    canonical_ext = MIME_TO_EXTENSION[expected_mime]
     object_path = f"{current_user.id}/avatar-{uuid4().hex[:12]}.{canonical_ext}"
     public_url = await admin_client.upload_avatar(
         object_path=object_path,

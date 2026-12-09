@@ -14,6 +14,26 @@ class SettlementPayment:
     amount_paise: int
 
 
+def format_inr(paise: int) -> str:
+    """Format integer paise using Indian digit grouping (e.g. ₹1,23,456.50)."""
+    sign = "-" if paise < 0 else ""
+    abs_paise = abs(paise)
+    whole = abs_paise // 100
+    rem = abs_paise % 100
+    digits = str(whole)
+    if len(digits) > 3:
+        tail = digits[-3:]
+        head = digits[:-3]
+        groups: list[str] = []
+        while head:
+            groups.append(head[-2:])
+            head = head[:-2]
+        grouped = ",".join(reversed(groups)) + "," + tail
+    else:
+        grouped = digits
+    return f"{sign}₹{grouped}.{rem:02d}"
+
+
 def distribute_by_weights(
     total_paise: int,
     weights: list[tuple[str, int]],

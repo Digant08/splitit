@@ -119,16 +119,19 @@ class SupabaseAdminGateway:
             )
         return url, key
 
-    async def upload_avatar(
+    async def upload_storage_object(
         self,
         *,
+        bucket: str,
         object_path: str,
         payload: bytes,
         content_type: str,
+        public: bool,
     ) -> str:
+        """Upload binary payload to Supabase Storage bucket."""
         base_url, service_key = self._require_configured()
         encoded_path = "/".join(quote(part, safe="") for part in object_path.split("/"))
-        upload_url = f"{base_url}/storage/v1/object/avatars/{encoded_path}"
+        upload_url = f"{base_url}/storage/v1/object/{bucket}/{encoded_path}"
 
         headers = {
             "apikey": service_key,
@@ -142,22 +145,25 @@ class SupabaseAdminGateway:
                 res = await client.post(upload_url, content=payload, headers=headers)
         except httpx.HTTPError as exc:
             raise ApiError(
-                502, "storage_upload_failed", "Failed to upload avatar."
+                502, "storage_upload_failed", f"Failed to upload {bucket} asset."
             ) from exc
 
         if res.status_code not in (200, 201):
             raise ApiError(
                 502,
                 "storage_upload_failed",
-                "Avatar storage rejected the upload.",
+                f"Storage rejected the {bucket} upload.",
                 details={"status": res.status_code},
             )
-        return f"{base_url}/storage/v1/object/public/avatars/{encoded_path}"
+        if public:
+            return f"{base_url}/storage/v1/object/public/{bucket}/{encoded_path}"
+        return object_path
 
-    async def delete_avatar_prefix(self, object_path: str) -> None:
+    async def delete_storage_object(self, *, bucket: str, object_path: str) -> None:
+        """Delete an asset from a Supabase Storage bucket, ignoring transient errors."""
         base_url, service_key = self._require_configured()
         encoded_path = "/".join(quote(part, safe="") for part in object_path.split("/"))
-        delete_url = f"{base_url}/storage/v1/object/avatars/{encoded_path}"
+        delete_url = f"{base_url}/storage/v1/object/{bucket}/{encoded_path}"
         headers = {
             "apikey": service_key,
             "Authorization": f"Bearer {service_key}",
@@ -167,6 +173,94 @@ class SupabaseAdminGateway:
                 await client.delete(delete_url, headers=headers)
         except httpx.HTTPError:
             return
+
+    async def create_signed_url(
+        self,
+        *,
+        bucket: str,
+        object_path: str,
+        expires_in: int = 900,
+    ) -> str:
+        """Create a short-lived signed download URL for a private storage object."""
+        base_url, service_key = self._require_configured()
+        encoded_path = "/".join(quote(part, safe="") for part in object_path.split("/"))
+        sign_url = f"{base_url}/storage/v1/object/sign/{bucket}/{encoded_path}"
+        headers = {
+            "apikey": service_key,
+            "Authorization": f"Bearer {service_key}",
+            "Content-Type": "application/json",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                res = await client.post(
+                    sign_url, json={"expiresIn": expires_in}, headers=headers
+                )
+        except httpx.HTTPError as exc:
+            raise ApiError(
+                502, "storage_sign_failed", "Failed to sign receipt download URL."
+            ) from exc
+
+        if res.status_code != 200:
+            raise ApiError(
+                502,
+                "storage_sign_failed",
+                "Storage refused to sign receipt URL.",
+                details={"status": res.status_code},
+            )
+        raw_signed = res.json().get("signedURL") or res.json().get("signedUrl")
+        if not isinstance(raw_signed, str) or not raw_signed:
+            raise ApiError(
+                502, "storage_sign_failed", "Invalid signed URL returned by storage."
+            )
+        if raw_signed.startswith("https://") or raw_signed.startswith("http://"):
+            return raw_signed
+        if raw_signed.startswith("/storage/"):
+            return f"{base_url}{raw_signed}"
+        normalized = raw_signed if raw_signed.startswith("/") else f"/{raw_signed}"
+        return f"{base_url}/storage/v1{normalized}"
+
+    async def upload_avatar(
+        self,
+        *,
+        object_path: str,
+        payload: bytes,
+        content_type: str,
+    ) -> str:
+        return await self.upload_storage_object(
+            bucket="avatars",
+            object_path=object_path,
+            payload=payload,
+            content_type=content_type,
+            public=True,
+        )
+
+    async def delete_avatar_prefix(self, object_path: str) -> None:
+        await self.delete_storage_object(bucket="avatars", object_path=object_path)
+
+    async def upload_receipt(
+        self,
+        *,
+        object_path: str,
+        payload: bytes,
+        content_type: str,
+    ) -> str:
+        return await self.upload_storage_object(
+            bucket="receipts",
+            object_path=object_path,
+            payload=payload,
+            content_type=content_type,
+            public=False,
+        )
+
+    async def delete_receipt(self, object_path: str) -> None:
+        await self.delete_storage_object(bucket="receipts", object_path=object_path)
+
+    async def get_receipt_signed_url(
+        self, object_path: str, *, expires_in: int = 900
+    ) -> str:
+        return await self.create_signed_url(
+            bucket="receipts", object_path=object_path, expires_in=expires_in
+        )
 
     async def delete_auth_user(self, user_id: UUID) -> None:
         base_url, service_key = self._require_configured()
