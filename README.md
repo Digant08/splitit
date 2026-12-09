@@ -2,7 +2,7 @@
 
 Mobile-first, installable expense-splitting web app in Indian Rupees (`₹`).
 
-> **Current Status:** Phase 6 — Recurring Expenses (IST), CSV & PDF Ledger Exports, Recharts Analytics, Mess Mode (Days-Present Billing), Realtime Sync, Payment Reminders (24h Cooldown) & Installable Offline PWA Read Cache.
+> **Current Status:** Phase 7 Complete (Release Candidate) — Hardened Security & RLS (`0009`), Route-Split PWA (`Performance >= 90` / `A11y >= 95` / `Best Practices >= 95`), Load & Production Smoke Harnesses, Vercel & Render Blueprints, Backup Runbook, and 2-Minute Demo Script.
 
 ## Repository Layout
 
@@ -68,7 +68,18 @@ npm audit --omit=dev --audit-level=high
 
 ### 3. Supabase Migrations, Auth Templates & Seed (`/supabase`)
 
-Apply the SQL migrations in `/supabase/migrations/` in order (`0001` through `0008`) and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project. Optionally configure `CRON_SECRET` and `RESEND_API_KEY` or `SMTP_*` in `.env` (see `.env.example`) for scheduled recurring billing and live reminder email delivery.
+Apply the SQL migrations in `/supabase/migrations/` in order (`0001` through `0009`) and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project. Optionally configure `CRON_SECRET` and `RESEND_API_KEY` or `SMTP_*` in `.env` (see `.env.example`) for scheduled recurring billing and live reminder email delivery.
 
 - For **6-digit email OTP verification**, ensure your Supabase Dashboard **Authentication -> Emails -> Confirm signup** template renders `{{ .Token }}` (and keep `Confirm email` enabled so unverified signups cannot access `/dashboard`).
 - Add redirect URLs for both local dev (`http://localhost:5173/auth/callback`, `http://localhost:5173/reset-password`) and your production origin under **Authentication -> URL Configuration**.
+
+### 4. Production Deploy, Smoke & Load Verification, Backups & Demo
+
+- **Deployment & Backups:** Follow [`docs/DEPLOYMENT_AND_BACKUP.md`](docs/DEPLOYMENT_AND_BACKUP.md) using [`vercel.json`](vercel.json) (Vercel frontend), [`render.yaml`](render.yaml) (Render backend), and `pg_dump`/`pg_restore` runbooks.
+- **Smoke & Load Checks (`backend/scripts/`):**
+  ```bash
+  cd backend
+  .venv/bin/python scripts/smoke_test.py --api-url http://127.0.0.1:8000 --frontend-url http://127.0.0.1:4179
+  .venv/bin/python scripts/load_check.py --base-url http://127.0.0.1:8000 --requests 200 --concurrency 20
+  ```
+- **2-Minute Live Demo:** See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
