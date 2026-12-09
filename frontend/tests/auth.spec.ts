@@ -313,6 +313,38 @@ async function installMockAuthAndMe(
     });
   });
 
+  await page.route('**/api/v1/balances**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        total_net_paise: 0,
+        you_are_owed_paise: 0,
+        you_owe_paise: 0,
+        groups_net_paise: 0,
+        direct_net_paise: 0,
+        groups: [],
+        friends: [],
+      }),
+    });
+  });
+
+  await page.route('**/api/v1/settlements**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ settlements: [], next_cursor: null }),
+    });
+  });
+
+  await page.route('**/api/v1/notifications**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ notifications: [], unread_count: 0, next_cursor: null }),
+    });
+  });
+
   return state;
 }
 

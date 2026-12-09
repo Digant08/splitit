@@ -17,6 +17,7 @@ import { GroupsPage } from './pages/GroupsPage';
 import { JoinInvitePage } from './pages/JoinInvitePage';
 import { LegalPage } from './pages/LegalPage';
 import { LoginPage } from './pages/LoginPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SignupPage } from './pages/SignupPage';
@@ -136,6 +137,14 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <ExpenseDetailPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute>
+            <NotificationsPage />
           </ProtectedRoute>
         }
       />

@@ -65,3 +65,10 @@ export function formatISTDateTime(utcIso: string): string {
     .replace(/\bam\b/i, 'AM')
     .replace(/\bpm\b/i, 'PM')} IST`;
 }
+
+export function makeIdempotencyKey(prefix = 'req'): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}

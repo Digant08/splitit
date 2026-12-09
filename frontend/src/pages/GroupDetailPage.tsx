@@ -10,11 +10,14 @@ import {
   Archive,
   ArchiveRestore,
   ArrowLeft,
+  ArrowRight,
   Ban,
   Check,
   CheckCircle2,
   Copy,
   Edit3,
+  ExternalLink,
+  HandCoins,
   Link2,
   LogOut,
   Plus,
@@ -31,6 +34,7 @@ import { ExpenseFormSheet } from '../components/expenses/ExpenseFormSheet';
 import { ExpenseRowCard } from '../components/expenses/ExpenseRowCard';
 import { BalanceLabel } from '../components/groups/BalanceLabel';
 import { AppShell } from '../components/layout/AppShell';
+import { SettleUpSheet } from '../components/settlements/SettleUpSheet';
 import {
   Avatar,
   AvatarStack,
@@ -47,11 +51,15 @@ import {
   archiveGroup,
   createGroupInvite,
   deleteExpense,
+  deleteSettlement,
   fetchExpenses,
   fetchGroupDetail,
+  fetchGroupSettleUpPlan,
+  fetchSettlements,
   leaveGroup,
   removeGroupMember,
   restoreExpense,
+  restoreSettlement,
   revokeGroupInvite,
   unarchiveGroup,
   updateGroup,
@@ -60,8 +68,9 @@ import {
   type ExpenseSummaryDto,
   type GroupDetailDto,
   type GroupMemberDto,
+  type SettlementDto,
 } from '../lib/api';
-import { EXPENSE_CATEGORIES } from '../lib/expenseCategories';
+import { EXPENSE_CATEGORIES, getExpenseCategoryMeta } from '../lib/expenseCategories';
 import { formatINR, formatISTDateTime } from '../lib/format';
 import {
   GROUP_TYPE_LIST,
@@ -75,7 +84,7 @@ import {
   type GroupFormValues,
 } from '../lib/validation';
 
-type DetailTab = 'expenses' | 'members' | 'invites' | 'overview';
+type DetailTab = 'expenses' | 'balances' | 'totals' | 'members' | 'invites' | 'overview';
 
 export function GroupDetailPage() {
   const { groupId = '' } = useParams<{ groupId: string }>();
@@ -104,6 +113,13 @@ export function GroupDetailPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
+  const [simplifyPreview, setSimplifyPreview] = useState<boolean | undefined>(undefined);
+  const [settleConfig, setSettleConfig] = useState<{
+    fromUserId?: string;
+    toUserId?: string;
+    amountPaise?: number;
+  } | null>(null);
+
   const groupQuery = useQuery({
     queryKey: ['group', groupId],
     queryFn: () => {
@@ -112,6 +128,33 @@ export function GroupDetailPage() {
     },
     enabled: Boolean(accessToken && groupId && !hasLeftGroup),
   });
+
+  const settlePlanQuery = useQuery({
+    queryKey: ['settle-plan', groupId, simplifyPreview],
+    queryFn: () => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return fetchGroupSettleUpPlan(accessToken, groupId, simplifyPreview);
+    },
+    enabled: Boolean(accessToken && groupId && !hasLeftGroup),
+  });
+
+  const settlementsQuery = useInfiniteQuery({
+    queryKey: ['settlements', 'group', groupId],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return fetchSettlements(accessToken, {
+        groupId,
+        cursor: pageParam,
+        limit: 15,
+      });
+    },
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+    enabled: Boolean(accessToken && groupId && !hasLeftGroup),
+  });
+
+  const groupSettlements =
+    settlementsQuery.data?.pages.flatMap((p) => p.settlements) ?? [];
 
   const expensesQuery = useInfiniteQuery({
     queryKey: [
@@ -185,6 +228,76 @@ export function GroupDetailPage() {
     },
     onError: (err) => {
       setEditError(err instanceof Error ? err.message : 'Unable to update group.');
+    },
+  });
+
+  const simplifyToggleMutation = useMutation({
+    mutationFn: (nextVal: boolean) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return updateGroup(accessToken, groupId, { simplify_debts: nextVal });
+    },
+    onSuccess: async (updated) => {
+      setSimplifyPreview(undefined);
+      await syncGroupCache(updated);
+      await queryClient.invalidateQueries({ queryKey: ['settle-plan', groupId] });
+      showToast({
+        message: `Simplify debts turned ${updated.simplify_debts ? 'ON' : 'OFF'}`,
+      });
+    },
+    onError: (err) => {
+      showToast({
+        message: err instanceof Error ? err.message : 'Unable to toggle Simplify debts.',
+        tone: 'danger',
+      });
+    },
+  });
+
+  const restoreSettlementMutation = useMutation({
+    mutationFn: (settlementId: string) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return restoreSettlement(accessToken, settlementId);
+    },
+    onSuccess: async (restored) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settlements'] }),
+        queryClient.invalidateQueries({ queryKey: ['settle-plan', groupId] }),
+        queryClient.invalidateQueries({ queryKey: ['group', groupId] }),
+        queryClient.invalidateQueries({ queryKey: ['groups'] }),
+        queryClient.invalidateQueries({ queryKey: ['balances'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity'] }),
+      ]);
+      showToast({
+        message: `Restored ${formatINR(restored.amount_paise)} settlement`,
+        tone: 'success',
+      });
+    },
+  });
+
+  const deleteSettlementMutation = useMutation({
+    mutationFn: (item: SettlementDto) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return deleteSettlement(accessToken, item.id);
+    },
+    onSuccess: async (deleted) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settlements'] }),
+        queryClient.invalidateQueries({ queryKey: ['settle-plan', groupId] }),
+        queryClient.invalidateQueries({ queryKey: ['group', groupId] }),
+        queryClient.invalidateQueries({ queryKey: ['groups'] }),
+        queryClient.invalidateQueries({ queryKey: ['balances'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity'] }),
+      ]);
+      showToast({
+        message: `Removed ${formatINR(deleted.amount_paise)} settlement`,
+        actionLabel: 'Undo',
+        onAction: () => restoreSettlementMutation.mutate(deleted.id),
+      });
+    },
+    onError: (err) => {
+      showToast({
+        message: err instanceof Error ? err.message : 'Unable to delete settlement.',
+        tone: 'danger',
+      });
     },
   });
 
@@ -459,17 +572,41 @@ export function GroupDetailPage() {
 
                   <div className="flex flex-wrap gap-2 border-t border-[var(--hero-subcard-border)] pt-4">
                     {!isArchived && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
-                        onClick={() => {
-                          setEditingExpense(null);
-                          setExpenseSheetOpen(true);
-                        }}
-                      >
-                        Add expense
-                      </Button>
+                      <>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => {
+                            setEditingExpense(null);
+                            setExpenseSheetOpen(true);
+                          }}
+                        >
+                          Add expense
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={
+                            <HandCoins className="h-3.5 w-3.5" aria-hidden="true" />
+                          }
+                          onClick={() => {
+                            const firstTx =
+                              settlePlanQuery.data?.suggested_payments.find(
+                                (p) =>
+                                  p.from_user.user_id === profile?.id ||
+                                  p.to_user.user_id === profile?.id
+                              ) ?? settlePlanQuery.data?.suggested_payments[0];
+                            setSettleConfig({
+                              fromUserId: firstTx?.from_user.user_id ?? profile?.id,
+                              toUserId: firstTx?.to_user.user_id,
+                              amountPaise: firstTx?.amount_paise,
+                            });
+                          }}
+                        >
+                          Settle up
+                        </Button>
+                      </>
                     )}
                     {isAdmin && !isArchived && (
                       <>
@@ -531,6 +668,8 @@ export function GroupDetailPage() {
                   {(
                     [
                       ['expenses', `Expenses (${groupExpenses.length})`],
+                      ['balances', 'Balances'],
+                      ['totals', 'Totals'],
                       ['members', `Members (${group.members.length})`],
                       ['invites', `Invites (${group.invites.length})`],
                       ['overview', 'Overview'],
@@ -712,6 +851,367 @@ export function GroupDetailPage() {
                           </div>
                         )}
                       </div>
+                    )}
+                  </div>
+                )}
+
+                {tab === 'balances' && (
+                  <div role="tabpanel" className="space-y-5">
+                    {settlePlanQuery.isLoading ? (
+                      <SkeletonCard />
+                    ) : settlePlanQuery.data ? (
+                      (() => {
+                        const plan = settlePlanQuery.data;
+                        const activeSimplify = plan.effective_simplify;
+                        return (
+                          <>
+                            <Card
+                              padding="md"
+                              className="flex flex-wrap items-center justify-between gap-3"
+                            >
+                              <div className="space-y-0.5">
+                                <h2 className="font-display text-base font-bold">
+                                  Settle-up plan
+                                </h2>
+                                <p className="text-xs text-[var(--text-muted)]">
+                                  {activeSimplify
+                                    ? `Simplified using minimal heap transfers (${plan.suggested_payments.length} ${plan.suggested_payments.length === 1 ? 'payment' : 'payments'}).`
+                                    : `Showing uncollapsed pairwise debts (${plan.suggested_payments.length} ${plan.suggested_payments.length === 1 ? 'transfer' : 'transfers'}).`}
+                                </p>
+                              </div>
+
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={activeSimplify}
+                                disabled={simplifyToggleMutation.isPending}
+                                onClick={() => {
+                                  const nextVal = !activeSimplify;
+                                  if (isAdmin && !isArchived) {
+                                    simplifyToggleMutation.mutate(nextVal);
+                                  } else {
+                                    setSimplifyPreview(nextVal);
+                                  }
+                                }}
+                                className="theme-focus inline-flex min-h-[44px] items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)] px-3.5 text-xs font-semibold"
+                              >
+                                <span>Simplify debts</span>
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                                    activeSimplify
+                                      ? 'bg-[var(--accent-bg)] text-[var(--accent-fg)]'
+                                      : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
+                                  }`}
+                                >
+                                  {activeSimplify ? 'ON' : 'OFF'}
+                                </span>
+                              </button>
+                            </Card>
+
+                            {plan.suggested_payments.length === 0 ? (
+                              <Card padding="lg" className="space-y-2 text-center">
+                                <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full bg-[var(--positive-soft-bg)] text-[var(--positive-soft-fg)]">
+                                  <Check className="h-6 w-6" aria-hidden="true" />
+                                </span>
+                                <h3 className="font-display text-lg font-bold">
+                                  All balances settled
+                                </h3>
+                                <p className="text-xs text-[var(--text-muted)]">
+                                  Every member in {group.name} sits at ₹0.00.
+                                </p>
+                              </Card>
+                            ) : (
+                              <div className="space-y-2.5">
+                                {plan.suggested_payments.map((tx) => (
+                                  <Card
+                                    key={`${tx.from_user.user_id}-${tx.to_user.user_id}`}
+                                    padding="md"
+                                    className="flex flex-wrap items-center justify-between gap-3"
+                                  >
+                                    <div className="flex min-w-0 items-center gap-3">
+                                      <Avatar
+                                        name={tx.from_user.full_name}
+                                        src={tx.from_user.avatar_url}
+                                        size="sm"
+                                      />
+                                      <ArrowRight
+                                        className="h-4 w-4 shrink-0 text-[var(--text-muted)]"
+                                        aria-hidden="true"
+                                      />
+                                      <Avatar
+                                        name={tx.to_user.full_name}
+                                        src={tx.to_user.avatar_url}
+                                        size="sm"
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-semibold">
+                                          <span className="font-bold">
+                                            {tx.from_user.user_id === profile?.id
+                                              ? 'You'
+                                              : tx.from_user.full_name}
+                                          </span>{' '}
+                                          {tx.from_user.user_id === profile?.id
+                                            ? 'pay'
+                                            : 'pays'}{' '}
+                                          <span className="font-bold">
+                                            {tx.to_user.user_id === profile?.id
+                                              ? 'You'
+                                              : tx.to_user.full_name}
+                                          </span>
+                                        </p>
+                                        <p className="font-display text-base font-bold tabular-nums text-[var(--positive-fg)]">
+                                          {formatINR(tx.amount_paise)}
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    {!isArchived && (
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        {tx.upi_link && (
+                                          <a
+                                            href={tx.upi_link}
+                                            className="theme-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+                                          >
+                                            <span>Pay UPI</span>
+                                            <ExternalLink
+                                              className="h-3.5 w-3.5"
+                                              aria-hidden="true"
+                                            />
+                                          </a>
+                                        )}
+                                        <Button
+                                          variant="primary"
+                                          size="sm"
+                                          onClick={() =>
+                                            setSettleConfig({
+                                              fromUserId: tx.from_user.user_id,
+                                              toUserId: tx.to_user.user_id,
+                                              amountPaise: tx.amount_paise,
+                                            })
+                                          }
+                                        >
+                                          Settle up
+                                        </Button>
+                                      </div>
+                                    )}
+                                  </Card>
+                                ))}
+                              </div>
+                            )}
+
+                            <section className="space-y-2.5">
+                              <h3 className="font-display text-base font-bold">
+                                Member balances
+                              </h3>
+                              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                {plan.member_balances.map((m) => (
+                                  <Card
+                                    key={m.user_id}
+                                    padding="md"
+                                    className="flex items-center justify-between gap-3"
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                      <Avatar
+                                        name={m.full_name}
+                                        src={m.avatar_url}
+                                        size="sm"
+                                      />
+                                      <div className="min-w-0">
+                                        <p className="truncate text-sm font-bold">
+                                          {m.user_id === profile?.id
+                                            ? `${m.full_name} (You)`
+                                            : m.full_name}
+                                        </p>
+                                        {m.upi_id && (
+                                          <p className="truncate text-[11px] text-[var(--text-muted)]">
+                                            UPI: {m.upi_id}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <BalanceLabel
+                                      paise={m.net_paise}
+                                      className="text-xs"
+                                    />
+                                  </Card>
+                                ))}
+                              </div>
+                            </section>
+
+                            <section className="space-y-2.5">
+                              <h3 className="font-display text-base font-bold">
+                                Settlement records ({groupSettlements.length})
+                              </h3>
+                              {groupSettlements.length === 0 ? (
+                                <Card
+                                  padding="md"
+                                  className="text-xs text-[var(--text-muted)]"
+                                >
+                                  No settlements recorded yet. Settlements are stored
+                                  separately and never alter expenses.
+                                </Card>
+                              ) : (
+                                <div className="space-y-2.5">
+                                  {groupSettlements.map((stl) => (
+                                    <Card
+                                      key={stl.id}
+                                      padding="md"
+                                      className="flex flex-wrap items-center justify-between gap-3"
+                                    >
+                                      <div className="min-w-0 space-y-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span className="rounded-full bg-[var(--positive-soft-bg)] px-2.5 py-0.5 text-[11px] font-bold uppercase text-[var(--positive-soft-fg)]">
+                                            {stl.method}
+                                          </span>
+                                          <span className="text-sm font-semibold">
+                                            {stl.from_user.full_name} paid{' '}
+                                            {stl.to_user.full_name}
+                                          </span>
+                                        </div>
+                                        <p className="text-[11px] text-[var(--text-muted)]">
+                                          {formatISTDateTime(stl.settled_at)}
+                                          {stl.note ? ` · ${stl.note}` : ''}
+                                        </p>
+                                      </div>
+
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-display text-base font-bold tabular-nums text-[var(--positive-fg)]">
+                                          {formatINR(stl.amount_paise)}
+                                        </span>
+                                        {stl.can_delete && (
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            aria-label={`Remove settlement ${formatINR(stl.amount_paise)}`}
+                                            onClick={() =>
+                                              deleteSettlementMutation.mutate(stl)
+                                            }
+                                          >
+                                            <Trash2
+                                              className="h-3.5 w-3.5"
+                                              aria-hidden="true"
+                                            />
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </Card>
+                                  ))}
+                                  {settlementsQuery.hasNextPage && (
+                                    <div className="flex justify-center pt-1">
+                                      <Button
+                                        variant="secondary"
+                                        size="sm"
+                                        loading={settlementsQuery.isFetchingNextPage}
+                                        onClick={() =>
+                                          void settlementsQuery.fetchNextPage()
+                                        }
+                                      >
+                                        Load more settlements
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </section>
+                          </>
+                        );
+                      })()
+                    ) : null}
+                  </div>
+                )}
+
+                {tab === 'totals' && (
+                  <div role="tabpanel" className="space-y-4">
+                    {settlePlanQuery.isLoading ? (
+                      <SkeletonCard />
+                    ) : (
+                      settlePlanQuery.data && (
+                        <>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <Card padding="md" className="space-y-1">
+                              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                                Total group spend
+                              </span>
+                              <p className="font-display text-2xl font-bold tabular-nums">
+                                {formatINR(settlePlanQuery.data.total_spend_paise)}
+                              </p>
+                            </Card>
+                            <Card padding="md" className="space-y-1">
+                              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                                Total settled
+                              </span>
+                              <p className="font-display text-2xl font-bold tabular-nums text-[var(--positive-fg)]">
+                                {formatINR(settlePlanQuery.data.total_settled_paise)}
+                              </p>
+                            </Card>
+                            <Card padding="md" className="space-y-1">
+                              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                                Ledger activity
+                              </span>
+                              <p className="font-display text-base font-bold">
+                                {settlePlanQuery.data.expense_count}{' '}
+                                {settlePlanQuery.data.expense_count === 1
+                                  ? 'expense'
+                                  : 'expenses'}{' '}
+                                · {settlePlanQuery.data.settlement_count}{' '}
+                                {settlePlanQuery.data.settlement_count === 1
+                                  ? 'settlement'
+                                  : 'settlements'}
+                              </p>
+                            </Card>
+                          </div>
+
+                          <Card padding="lg" className="space-y-3">
+                            <h2 className="font-display text-base font-bold">
+                              Spend by category
+                            </h2>
+                            {settlePlanQuery.data.category_totals.length === 0 ? (
+                              <p className="text-xs text-[var(--text-muted)]">
+                                Add expenses to inspect category totals.
+                              </p>
+                            ) : (
+                              <div className="space-y-3">
+                                {settlePlanQuery.data.category_totals.map((catRow) => {
+                                  const catMeta = getExpenseCategoryMeta(catRow.category);
+                                  const CatIcon = catMeta.Icon;
+                                  const pct =
+                                    settlePlanQuery.data.total_spend_paise > 0
+                                      ? Math.round(
+                                          (catRow.amount_paise * 100) /
+                                            settlePlanQuery.data.total_spend_paise
+                                        )
+                                      : 0;
+                                  return (
+                                    <div key={catRow.category} className="space-y-1.5">
+                                      <div className="flex items-center justify-between gap-2 text-xs">
+                                        <span className="inline-flex items-center gap-2 font-semibold">
+                                          <CatIcon
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                          />
+                                          <span>{catMeta.label}</span>
+                                          <span className="text-[var(--text-muted)]">
+                                            ({catRow.expense_count})
+                                          </span>
+                                        </span>
+                                        <span className="font-display font-bold tabular-nums">
+                                          {formatINR(catRow.amount_paise)} ({pct}%)
+                                        </span>
+                                      </div>
+                                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-raised)]">
+                                        <div
+                                          className="h-full rounded-full bg-[var(--accent-bg)]"
+                                          style={{ width: `${Math.max(pct, 3)}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </Card>
+                        </>
+                      )
                     )}
                   </div>
                 )}
@@ -1266,6 +1766,21 @@ export function GroupDetailPage() {
                       full_name: m.full_name,
                     })),
                   }}
+                />
+
+                <SettleUpSheet
+                  open={Boolean(settleConfig)}
+                  onClose={() => setSettleConfig(null)}
+                  groupId={group.id}
+                  groupName={group.name}
+                  participants={group.members.map((m) => ({
+                    user_id: m.user_id,
+                    full_name: m.full_name,
+                    upi_id: m.upi_id,
+                  }))}
+                  defaultFromUserId={settleConfig?.fromUserId}
+                  defaultToUserId={settleConfig?.toUserId}
+                  defaultAmountPaise={settleConfig?.amountPaise}
                 />
               </>
             );

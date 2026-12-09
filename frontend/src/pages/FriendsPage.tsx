@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
+  HandCoins,
   Plus,
   ReceiptIndianRupee,
   Search,
@@ -16,6 +17,7 @@ import { ExpenseFormSheet } from '../components/expenses/ExpenseFormSheet';
 import { ExpenseRowCard } from '../components/expenses/ExpenseRowCard';
 import { BalanceLabel } from '../components/groups/BalanceLabel';
 import { AppShell } from '../components/layout/AppShell';
+import { SettleUpSheet } from '../components/settlements/SettleUpSheet';
 import {
   Avatar,
   Button,
@@ -29,15 +31,19 @@ import { useAuth } from '../context/AuthContext';
 import {
   acceptFriendRequest,
   deleteExpense,
+  deleteSettlement,
   fetchExpenses,
   fetchFriends,
+  fetchSettlements,
   removeFriend,
   restoreExpense,
+  restoreSettlement,
   sendFriendRequest,
   type ExpenseSummaryDto,
   type FriendPeerDto,
+  type SettlementDto,
 } from '../lib/api';
-import { formatINR } from '../lib/format';
+import { formatINR, formatISTDateTime } from '../lib/format';
 import { emailInviteSchema, type EmailInviteValues } from '../lib/validation';
 
 export function FriendsPage() {
@@ -53,6 +59,7 @@ export function FriendsPage() {
   const [editingExpense, setEditingExpense] = useState<ExpenseSummaryDto | null>(null);
   const [selectedHistoryFriend, setSelectedHistoryFriend] =
     useState<FriendPeerDto | null>(null);
+  const [settleFriend, setSettleFriend] = useState<FriendPeerDto | null>(null);
 
   const friendsQuery = useQuery({
     queryKey: ['friends'],
@@ -73,6 +80,57 @@ export function FriendsPage() {
       });
     },
     enabled: Boolean(accessToken && selectedHistoryFriend),
+  });
+
+  const friendSettlementsQuery = useQuery({
+    queryKey: ['settlements', 'friend', selectedHistoryFriend?.user_id ?? ''],
+    queryFn: () => {
+      if (!accessToken || !selectedHistoryFriend) throw new Error('Not ready');
+      return fetchSettlements(accessToken, {
+        friendId: selectedHistoryFriend.user_id,
+        limit: 15,
+      });
+    },
+    enabled: Boolean(accessToken && selectedHistoryFriend),
+  });
+
+  const restoreSettlementMutation = useMutation({
+    mutationFn: (settlementId: string) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return restoreSettlement(accessToken, settlementId);
+    },
+    onSuccess: async (restored) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settlements'] }),
+        queryClient.invalidateQueries({ queryKey: ['friends'] }),
+        queryClient.invalidateQueries({ queryKey: ['balances'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity'] }),
+      ]);
+      showToast({
+        message: `Restored ${formatINR(restored.amount_paise)} settlement`,
+        tone: 'success',
+      });
+    },
+  });
+
+  const deleteSettlementMutation = useMutation({
+    mutationFn: (stl: SettlementDto) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return deleteSettlement(accessToken, stl.id);
+    },
+    onSuccess: async (deleted) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['settlements'] }),
+        queryClient.invalidateQueries({ queryKey: ['friends'] }),
+        queryClient.invalidateQueries({ queryKey: ['balances'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity'] }),
+      ]);
+      showToast({
+        message: `Removed ${formatINR(deleted.amount_paise)} settlement`,
+        actionLabel: 'Undo',
+        onAction: () => restoreSettlementMutation.mutate(deleted.id),
+      });
+    },
   });
 
   const restoreExpenseMutation = useMutation({
@@ -418,6 +476,18 @@ export function FriendsPage() {
                         >
                           1:1 Expense
                         </Button>
+                        {friend.direct_net_paise !== 0 && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            leftIcon={
+                              <HandCoins className="h-3.5 w-3.5" aria-hidden="true" />
+                            }
+                            onClick={() => setSettleFriend(friend)}
+                          >
+                            Settle up
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"
@@ -485,6 +555,47 @@ export function FriendsPage() {
                               : null
                           }
                         />
+                      ))}
+                    </div>
+                  )}
+
+                  {(friendSettlementsQuery.data?.settlements.length ?? 0) > 0 && (
+                    <div className="space-y-2 pt-2">
+                      <h3 className="font-display text-sm font-bold">1:1 Settlements</h3>
+                      {friendSettlementsQuery.data?.settlements.map((stl) => (
+                        <Card
+                          key={stl.id}
+                          padding="md"
+                          className="flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div className="space-y-0.5 text-xs">
+                            <p className="font-semibold">
+                              <span className="mr-2 rounded-full bg-[var(--positive-soft-bg)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--positive-soft-fg)]">
+                                {stl.method}
+                              </span>
+                              {stl.from_user.full_name} paid {stl.to_user.full_name}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)]">
+                              {formatISTDateTime(stl.settled_at)}
+                              {stl.note ? ` · ${stl.note}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-display text-sm font-bold tabular-nums text-[var(--positive-fg)]">
+                              {formatINR(stl.amount_paise)}
+                            </span>
+                            {stl.can_delete && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Remove 1:1 settlement ${formatINR(stl.amount_paise)}`}
+                                onClick={() => deleteSettlementMutation.mutate(stl)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </Button>
+                            )}
+                          </div>
+                        </Card>
                       ))}
                     </div>
                   )}
@@ -630,6 +741,33 @@ export function FriendsPage() {
         }
         expense={editingExpense}
       />
+
+      {settleFriend && profile && (
+        <SettleUpSheet
+          open={Boolean(settleFriend)}
+          onClose={() => setSettleFriend(null)}
+          groupId={null}
+          participants={[
+            {
+              user_id: profile.id,
+              full_name: profile.full_name,
+              upi_id: profile.upi_id,
+            },
+            {
+              user_id: settleFriend.user_id,
+              full_name: settleFriend.full_name,
+              upi_id: settleFriend.upi_id,
+            },
+          ]}
+          defaultFromUserId={
+            settleFriend.direct_net_paise < 0 ? profile.id : settleFriend.user_id
+          }
+          defaultToUserId={
+            settleFriend.direct_net_paise < 0 ? settleFriend.user_id : profile.id
+          }
+          defaultAmountPaise={Math.abs(settleFriend.direct_net_paise)}
+        />
+      )}
     </AppShell>
   );
 }

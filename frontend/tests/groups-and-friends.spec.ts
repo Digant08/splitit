@@ -670,6 +670,82 @@ async function installPhase3Mocks(page: Page) {
       body: JSON.stringify({ items: [], next_cursor: null }),
     });
   });
+
+  await page.route('**/api/v1/groups/*/settle-up-plan**', async (route: Route) => {
+    const url = new URL(route.request().url());
+    const match = /\/groups\/([^/]+)\/settle-up-plan/.exec(url.pathname);
+    const gid = match?.[1] ?? '';
+    const grp = groups.find((g) => g.id === gid);
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        group_id: gid,
+        group_name: grp?.name ?? 'Group',
+        group_type: grp?.group_type ?? 'other',
+        group_archived: Boolean(grp?.archived_at),
+        group_simplify_debts: grp?.simplify_debts ?? true,
+        effective_simplify: grp?.simplify_debts ?? true,
+        my_role: grp?.my_role ?? 'admin',
+        my_net_paise: grp?.my_net_paise ?? 0,
+        total_spend_paise: grp?.total_spend_paise ?? 0,
+        total_settled_paise: 0,
+        expense_count: 0,
+        settlement_count: 0,
+        member_balances: (grp?.members ?? []).map((m) => ({
+          user_id: m.user_id,
+          email: m.email,
+          full_name: m.full_name,
+          upi_id: m.upi_id,
+          avatar_url: m.avatar_url,
+          role: m.role,
+          net_paise: m.net_paise,
+        })),
+        suggested_payments: [],
+        simplified_payments: [],
+        pairwise_payments: [],
+        category_totals: [],
+      }),
+    });
+  });
+
+  await page.route('**/api/v1/balances**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        total_net_paise: groups.reduce((acc, g) => acc + g.my_net_paise, 0),
+        you_are_owed_paise: groups.reduce(
+          (acc, g) => acc + (g.my_net_paise > 0 ? g.my_net_paise : 0),
+          0
+        ),
+        you_owe_paise: groups.reduce(
+          (acc, g) => acc + (g.my_net_paise < 0 ? -g.my_net_paise : 0),
+          0
+        ),
+        groups_net_paise: groups.reduce((acc, g) => acc + g.my_net_paise, 0),
+        direct_net_paise: 0,
+        groups: [],
+        friends: [],
+      }),
+    });
+  });
+
+  await page.route('**/api/v1/settlements**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ settlements: [], next_cursor: null }),
+    });
+  });
+
+  await page.route('**/api/v1/notifications**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ notifications: [], unread_count: 0, next_cursor: null }),
+    });
+  });
 }
 
 async function loginToApp(page: Page, targetPath = '/groups', theme = 'dark') {

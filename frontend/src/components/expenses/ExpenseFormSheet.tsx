@@ -24,7 +24,7 @@ import {
   parseRupeesToPaise,
   utcIsoToIstInputValue,
 } from '../../lib/expenseMoney';
-import { formatINR } from '../../lib/format';
+import { formatINR, makeIdempotencyKey } from '../../lib/format';
 import { validateReceiptFile } from '../../lib/validation';
 import { Button, Input, Sheet, useToast } from '../ui';
 
@@ -54,13 +54,6 @@ const SPLIT_TABS: ReadonlyArray<{ value: SplitTypeDto; label: string }> = [
   { value: 'percentage', label: '%' },
   { value: 'shares', label: 'Shares' },
 ];
-
-function makeIdempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return `exp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
 
 function ExpenseFormBody({
   onClose,

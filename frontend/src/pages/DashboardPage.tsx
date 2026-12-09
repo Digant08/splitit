@@ -27,6 +27,7 @@ import {
   fetchExpenses,
   fetchFriends,
   fetchGroups,
+  fetchOverallBalances,
 } from '../lib/api';
 import { formatINR } from '../lib/format';
 import { getGroupTypeMeta } from '../lib/groupTypes';
@@ -77,9 +78,25 @@ export function DashboardPage() {
     enabled: Boolean(accessToken),
   });
 
-  const groupsNet = groupsQuery.data?.total_net_paise ?? 0;
-  const friendsNet = friendsQuery.data?.direct_net_paise ?? 0;
-  const overallNetPaise = groupsNet + friendsNet;
+  const overallBalancesQuery = useQuery({
+    queryKey: ['balances'],
+    queryFn: () => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return fetchOverallBalances(accessToken);
+    },
+    enabled: Boolean(accessToken),
+  });
+
+  const groupsNet =
+    overallBalancesQuery.data?.groups_net_paise ?? groupsQuery.data?.total_net_paise ?? 0;
+  const friendsNet =
+    overallBalancesQuery.data?.direct_net_paise ??
+    friendsQuery.data?.direct_net_paise ??
+    0;
+  const overallNetPaise =
+    overallBalancesQuery.data?.total_net_paise ?? groupsNet + friendsNet;
+  const youAreOwedPaise = overallBalancesQuery.data?.you_are_owed_paise ?? 0;
+  const youOwePaise = overallBalancesQuery.data?.you_owe_paise ?? 0;
   const activeGroups = groupsQuery.data?.groups ?? [];
   const acceptedFriends = friendsQuery.data?.friends ?? [];
   const canQuickAddExpense = activeGroups.length > 0 || acceptedFriends.length > 0;
@@ -167,6 +184,14 @@ export function DashboardPage() {
                     <p className="font-display text-2xl font-bold tabular-nums text-[var(--text-hero)]">
                       {formatINR(overallNetPaise)}
                     </p>
+                    <div className="mt-1 flex flex-wrap gap-3 text-[11px]">
+                      <span className="font-semibold text-[var(--positive-fg)]">
+                        Owed to you: {formatINR(youAreOwedPaise)}
+                      </span>
+                      <span className="font-semibold text-[var(--negative-fg)]">
+                        You owe: {formatINR(youOwePaise)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 

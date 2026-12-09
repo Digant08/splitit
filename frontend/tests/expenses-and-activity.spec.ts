@@ -837,6 +837,96 @@ async function installPhase4Mocks(page: Page) {
       body: JSON.stringify({ items: filtered, next_cursor: null }),
     });
   });
+
+  await page.route('**/api/v1/groups/*/settle-up-plan**', async (route: Route) => {
+    const { netByUser, spend } = computeGroupSummary();
+    const myNet = netByUser[USER_AARAV_ID] ?? 0;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        group_id: GROUP_GOA_ID,
+        group_name: "Goa Sem-Break '26",
+        group_type: 'trip',
+        group_archived: false,
+        group_simplify_debts: true,
+        effective_simplify: true,
+        my_role: 'admin',
+        my_net_paise: myNet,
+        total_spend_paise: spend,
+        total_settled_paise: 0,
+        expense_count: 0,
+        settlement_count: 0,
+        member_balances: [
+          {
+            user_id: USER_AARAV_ID,
+            email: 'aarav.mehta@iitb.ac.in',
+            full_name: 'Aarav Mehta',
+            upi_id: 'aarav@okaxis',
+            avatar_url: null,
+            role: 'admin',
+            net_paise: netByUser[USER_AARAV_ID] ?? 0,
+          },
+          {
+            user_id: USER_ROHAN_ID,
+            email: 'rohan.s@iitb.ac.in',
+            full_name: 'Rohan Sharma',
+            upi_id: 'rohan@oksbi',
+            avatar_url: null,
+            role: 'member',
+            net_paise: netByUser[USER_ROHAN_ID] ?? 0,
+          },
+          {
+            user_id: USER_PRIYA_ID,
+            email: 'priya.n@iitb.ac.in',
+            full_name: 'Priya Nair',
+            upi_id: 'priya@okicici',
+            avatar_url: null,
+            role: 'member',
+            net_paise: netByUser[USER_PRIYA_ID] ?? 0,
+          },
+        ],
+        suggested_payments: [],
+        simplified_payments: [],
+        pairwise_payments: [],
+        category_totals: [],
+      }),
+    });
+  });
+
+  await page.route('**/api/v1/balances**', async (route: Route) => {
+    const { netByUser } = computeGroupSummary();
+    const myNet = netByUser[USER_AARAV_ID] ?? 0;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        total_net_paise: myNet,
+        you_are_owed_paise: myNet > 0 ? myNet : 0,
+        you_owe_paise: myNet < 0 ? -myNet : 0,
+        groups_net_paise: myNet,
+        direct_net_paise: 0,
+        groups: [],
+        friends: [],
+      }),
+    });
+  });
+
+  await page.route('**/api/v1/settlements**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ settlements: [], next_cursor: null }),
+    });
+  });
+
+  await page.route('**/api/v1/notifications**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ notifications: [], unread_count: 0, next_cursor: null }),
+    });
+  });
 }
 
 async function loginToApp(

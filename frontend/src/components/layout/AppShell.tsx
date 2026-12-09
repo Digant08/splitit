@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
+  Bell,
   Home,
   ReceiptIndianRupee,
   Settings,
@@ -10,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { fetchNotifications } from '../../lib/api';
 import { Avatar, ThemeSwitch } from '../ui';
 
 const NAV_ITEMS = [
@@ -36,9 +39,22 @@ function isNavActive(pathname: string, target: string): boolean {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { profile, session } = useAuth();
+  const { profile, session, accessToken } = useAuth();
   const location = useLocation();
   const reduced = useReducedMotion();
+
+  const notifBadgeQuery = useQuery({
+    queryKey: ['notifications', 'badge'],
+    queryFn: () => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return fetchNotifications(accessToken, { limit: 1 });
+    },
+    enabled: Boolean(accessToken),
+    staleTime: 20_000,
+  });
+
+  const unreadCount = notifBadgeQuery.data?.unread_count ?? 0;
+  const unreadLabel = unreadCount > 9 ? '9+' : String(unreadCount);
 
   const displayName =
     profile?.full_name ??
@@ -97,6 +113,26 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </Link>
                 );
               })}
+
+              <Link
+                to="/notifications"
+                aria-current={location.pathname === '/notifications' ? 'page' : undefined}
+                className={`theme-focus flex min-h-[44px] items-center justify-between gap-3 rounded-[var(--radius-control)] border px-3.5 py-2.5 text-sm transition-colors ${
+                  location.pathname === '/notifications'
+                    ? 'border-[var(--border-strong)] bg-[var(--bg-raised)] font-semibold text-[var(--text-primary)]'
+                    : 'border-transparent font-medium text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Notifications</span>
+                </span>
+                {unreadCount > 0 && (
+                  <span className="rounded-full bg-[var(--accent-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent-fg)]">
+                    {unreadLabel}
+                  </span>
+                )}
+              </Link>
             </nav>
           </div>
 
@@ -126,15 +162,34 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="flex items-center justify-between gap-2">
               <Link
                 to="/dashboard"
-                className="theme-focus flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)]"
+                aria-label="SplitIt Dashboard"
+                className="theme-focus flex min-h-[44px] shrink-0 items-center gap-2 rounded-[var(--radius-control)]"
               >
                 <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--accent-bg)] text-[var(--accent-fg)]">
                   <ReceiptIndianRupee className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <span className="font-display text-base font-bold">SplitIt</span>
+                <span className="hidden min-[380px]:inline font-display text-base font-bold">
+                  SplitIt
+                </span>
               </Link>
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <Link
+                  to="/notifications"
+                  aria-label={
+                    unreadCount > 0
+                      ? `Notifications (${unreadCount} unread)`
+                      : 'Notifications'
+                  }
+                  className="theme-focus relative inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)] text-[var(--text-primary)]"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 inline-flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--accent-bg)] px-1 text-[10px] font-bold text-[var(--accent-fg)]">
+                      {unreadLabel}
+                    </span>
+                  )}
+                </Link>
                 <ThemeSwitch compact />
                 <Link
                   to="/settings"
