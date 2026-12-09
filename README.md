@@ -2,12 +2,12 @@
 
 Mobile-first, installable expense-splitting web app in Indian Rupees (`₹`).
 
-> **Current Status:** Phase 4 — Expenses, 4 Split Types, Multi-Payers, Private Receipts, Undo/Restore, Comments, Activity Feed & Search/Filters.
+> **Current Status:** Phase 5 — Overall & Group Balances, Simplify Debts (Heap vs Pairwise), Separate Cash & UPI Settlements with `upi://pay` Deep Links, Undo/Restore, Group Totals & In-App Notifications.
 
 ## Repository Layout
 
-- `/frontend` — React 18 + Vite + strict TypeScript + Tailwind CSS v4 PWA client, Direction A component library, and routes for `/welcome`, `/signup` (email + password + 6-digit OTP verification), `/login`, `/forgot-password`, `/reset-password`, `/auth/callback`, `/dashboard`, `/groups`, `/groups/:groupId` (Expenses with search/category/IST date filters, Members, Invites, Overview), `/join/:code`, `/activity`, `/friends`, `/expenses/:expenseId`, `/settings` (profile, avatar upload, UPI ID, System/Light/Dark mode, password change, JSON export, account deletion), `/privacy`, `/terms`, and `/foundation`.
-- `/backend` — Python FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic API server with `/api/v1/health`, `/api/v1/health/db`, `/api/v1/me*`, `/api/v1/groups*`, `/api/v1/invites*`, `/api/v1/friends*`, `/api/v1/expenses*`, `/api/v1/activity`, ES256 JWKS auth, rate limiting, and integer-paise money engine.
+- `/frontend` — React 18 + Vite + strict TypeScript + Tailwind CSS v4 PWA client, Direction A component library, and routes for `/welcome`, `/signup` (email + password + 6-digit OTP verification), `/login`, `/forgot-password`, `/reset-password`, `/auth/callback`, `/dashboard` (`Owed to you` / `You owe`), `/groups`, `/groups/:groupId` (Expenses with search/category/IST date filters, Balances with Simplify debts toggle + settle-up plan, Totals, Members, Invites, Overview), `/join/:code`, `/activity`, `/friends` (1:1 expenses & settlements), `/notifications`, `/expenses/:expenseId`, `/settings` (profile, avatar upload, UPI ID, System/Light/Dark mode, password change, JSON export, account deletion), `/privacy`, `/terms`, and `/foundation`.
+- `/backend` — Python FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic API server with `/api/v1/health`, `/api/v1/health/db`, `/api/v1/me*`, `/api/v1/groups*` (including `/settle-up-plan`), `/api/v1/invites*`, `/api/v1/friends*`, `/api/v1/expenses*`, `/api/v1/balances`, `/api/v1/settlements*`, `/api/v1/notifications*`, `/api/v1/activity`, ES256 JWKS auth, rate limiting, and integer-paise money engine.
 - `/supabase` — PostgreSQL schema migrations (12 tables, triggers, verified-user profile trigger, public `avatars` & private `receipts` storage buckets, dynamic balance view, partial active uniqueness & keyset cursor indexes), Row Level Security policies, and `seed.sql`.
 - `/design` — Phase 0 design directions comparison and clickable prototype.
 - `/docs` — Build specification ([`MASTER_PROMPT.md`](docs/MASTER_PROMPT.md)), phase plans, and [`ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -68,7 +68,7 @@ npm audit --omit=dev --audit-level=high
 
 ### 3. Supabase Migrations, Auth Templates & Seed (`/supabase`)
 
-Apply the SQL migrations in `/supabase/migrations/` in order (`0001` through `0006`) and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project.
+Apply the SQL migrations in `/supabase/migrations/` in order (`0001` through `0007`) and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project.
 
 - For **6-digit email OTP verification**, ensure your Supabase Dashboard **Authentication -> Emails -> Confirm signup** template renders `{{ .Token }}` (and keep `Confirm email` enabled so unverified signups cannot access `/dashboard`).
 - Add redirect URLs for both local dev (`http://localhost:5173/auth/callback`, `http://localhost:5173/reset-password`) and your production origin under **Authentication -> URL Configuration**.
