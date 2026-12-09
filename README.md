@@ -2,13 +2,13 @@
 
 Mobile-first, installable expense-splitting web app in Indian Rupees (`₹`).
 
-> **Current Status:** Phase 5 — Overall & Group Balances, Simplify Debts (Heap vs Pairwise), Separate Cash & UPI Settlements with `upi://pay` Deep Links, Undo/Restore, Group Totals & In-App Notifications.
+> **Current Status:** Phase 6 — Recurring Expenses (IST), CSV & PDF Ledger Exports, Recharts Analytics, Mess Mode (Days-Present Billing), Realtime Sync, Payment Reminders (24h Cooldown) & Installable Offline PWA Read Cache.
 
 ## Repository Layout
 
-- `/frontend` — React 18 + Vite + strict TypeScript + Tailwind CSS v4 PWA client, Direction A component library, and routes for `/welcome`, `/signup` (email + password + 6-digit OTP verification), `/login`, `/forgot-password`, `/reset-password`, `/auth/callback`, `/dashboard` (`Owed to you` / `You owe`), `/groups`, `/groups/:groupId` (Expenses with search/category/IST date filters, Balances with Simplify debts toggle + settle-up plan, Totals, Members, Invites, Overview), `/join/:code`, `/activity`, `/friends` (1:1 expenses & settlements), `/notifications`, `/expenses/:expenseId`, `/settings` (profile, avatar upload, UPI ID, System/Light/Dark mode, password change, JSON export, account deletion), `/privacy`, `/terms`, and `/foundation`.
-- `/backend` — Python FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic API server with `/api/v1/health`, `/api/v1/health/db`, `/api/v1/me*`, `/api/v1/groups*` (including `/settle-up-plan`), `/api/v1/invites*`, `/api/v1/friends*`, `/api/v1/expenses*`, `/api/v1/balances`, `/api/v1/settlements*`, `/api/v1/notifications*`, `/api/v1/activity`, ES256 JWKS auth, rate limiting, and integer-paise money engine.
-- `/supabase` — PostgreSQL schema migrations (12 tables, triggers, verified-user profile trigger, public `avatars` & private `receipts` storage buckets, dynamic balance view, partial active uniqueness & keyset cursor indexes), Row Level Security policies, and `seed.sql`.
+- `/frontend` — React 18 + Vite + strict TypeScript + Tailwind CSS v4 PWA client (`vite-plugin-pwa`, Workbox `navigateFallback`, per-user `idb-keyval` offline cache, Supabase Realtime query sync), Direction A component library, and routes for `/welcome`, `/signup` (email + password + 6-digit OTP verification), `/login`, `/forgot-password`, `/reset-password`, `/auth/callback`, `/dashboard`, `/groups`, `/groups/:groupId` (`Expenses`, `Balances` with Simplify debts + Remind + Pay UPI + Settle up, `Totals` with Recharts + CSV/PDF export, `Mess`, `Recurring`, `Members`, `Invites`, `Overview`), `/join/:code`, `/activity`, `/friends`, `/notifications`, `/expenses/:expenseId`, `/settings` (profile, avatar upload, UPI ID, System/Light/Dark mode, password change, JSON & CSV exports, PWA install status, account deletion), `/privacy`, `/terms`, and `/foundation`.
+- `/backend` — Python FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic API server with `/api/v1/health`, `/api/v1/health/db`, `/api/v1/me*` (`/me/export.csv`), `/api/v1/groups*` (`/settle-up-plan`, `/export.csv`, `/export.pdf`, `/mess*`), `/api/v1/recurring*`, `/api/v1/reminders`, `/api/v1/invites*`, `/api/v1/friends*`, `/api/v1/expenses*`, `/api/v1/balances`, `/api/v1/settlements*`, `/api/v1/notifications*`, and `/api/v1/activity`, ES256 JWKS auth, rate limiting, and integer-paise money engine.
+- `/supabase` — PostgreSQL schema migrations (16 tables including `recurring_rules`, `mess_cycles`, `mess_attendance`, and `payment_reminders`; triggers; verified-user profile trigger; public `avatars` & private `receipts` storage buckets; dynamic balance view; partial active uniqueness & keyset cursor indexes; `supabase_realtime` publication), Row Level Security policies, and `seed.sql`.
 - `/design` — Phase 0 design directions comparison and clickable prototype.
 - `/docs` — Build specification ([`MASTER_PROMPT.md`](docs/MASTER_PROMPT.md)), phase plans, and [`ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - `/.github/workflows` — GitHub Actions CI ([`ci.yml`](.github/workflows/ci.yml)).
@@ -68,7 +68,7 @@ npm audit --omit=dev --audit-level=high
 
 ### 3. Supabase Migrations, Auth Templates & Seed (`/supabase`)
 
-Apply the SQL migrations in `/supabase/migrations/` in order (`0001` through `0007`) and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project.
+Apply the SQL migrations in `/supabase/migrations/` in order (`0001` through `0008`) and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project. Optionally configure `CRON_SECRET` and `RESEND_API_KEY` or `SMTP_*` in `.env` (see `.env.example`) for scheduled recurring billing and live reminder email delivery.
 
 - For **6-digit email OTP verification**, ensure your Supabase Dashboard **Authentication -> Emails -> Confirm signup** template renders `{{ .Token }}` (and keep `Confirm email` enabled so unverified signups cannot access `/dashboard`).
 - Add redirect URLs for both local dev (`http://localhost:5173/auth/callback`, `http://localhost:5173/reset-password`) and your production origin under **Authentication -> URL Configuration**.
