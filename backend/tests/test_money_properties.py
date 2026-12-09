@@ -4,7 +4,9 @@ from hypothesis import strategies as st
 
 from app.core.money import (
     SettlementPayment,
+    build_upi_deep_link,
     compute_net_balances,
+    compute_pairwise_debts,
     simplify_debts,
     split_equal,
     split_percentage,
@@ -103,3 +105,43 @@ def test_property_balances_zero_sum_and_simplify_clears_all(
 
     after = compute_net_balances(members, expenses, [*settlements, *simplified])
     assert all(bal == 0 for bal in after.values())
+
+    pairwise = compute_pairwise_debts(members, expenses, settlements)
+    assert all(tx.amount_paise > 0 for tx in pairwise)
+    assert all(tx.from_user_id != tx.to_user_id for tx in pairwise)
+    after_pairwise = compute_net_balances(members, expenses, [*settlements, *pairwise])
+    assert all(bal == 0 for bal in after_pairwise.values())
+
+
+def test_pairwise_vs_simplified_debts_and_upi_deep_link() -> None:
+    # Chain: A paid ₹100 for B; B paid ₹100 for C -> net balances: A +100, B 0, C -100
+    members = ["a", "b", "c"]
+    expenses = [
+        ({"a": 10_000}, {"b": 10_000}),
+        ({"b": 10_000}, {"c": 10_000}),
+    ]
+    net = compute_net_balances(members, expenses, [])
+    assert net == {"a": 10_000, "b": 0, "c": -10_000}
+
+    simplified = simplify_debts(net)
+    assert simplified == [SettlementPayment("c", "a", 10_000)]
+
+    pairwise = compute_pairwise_debts(members, expenses, [])
+    assert sorted(
+        (tx.from_user_id, tx.to_user_id, tx.amount_paise) for tx in pairwise
+    ) == [("b", "a", 10_000), ("c", "b", 10_000)]
+
+    # Inactive zero-net intermediary bypass
+    active_only = compute_pairwise_debts(["a", "c"], expenses, [])
+    assert active_only == [SettlementPayment("c", "a", 10_000)]
+
+    upi_url = build_upi_deep_link(
+        payee_vpa="aarav@okaxis",
+        payee_name="Aarav Mehta",
+        amount_paise=12350,
+        note="Goa Trip Settle",
+    )
+    assert upi_url.startswith("upi://pay?")
+    assert "pa=aarav%40okaxis" in upi_url
+    assert "am=123.50" in upi_url
+    assert "cu=INR" in upi_url

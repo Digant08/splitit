@@ -1,8 +1,10 @@
 """Integer-paise money arithmetic, largest-remainder splits, and heap simplification."""
 
 import heapq
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,3 +179,118 @@ def simplify_debts(balances: dict[str, int]) -> list[SettlementPayment]:
             heapq.heappush(debtors_heap, (-rem_debt, debt_id))
 
     return payments
+
+
+def compute_pairwise_debts(
+    member_ids: Iterable[str],
+    expenses: Iterable[tuple[dict[str, int], dict[str, int]]],
+    settlements: Iterable[SettlementPayment],
+) -> list[SettlementPayment]:
+    """Compute pairwise debts without cross-group cycle collapsing.
+
+    Aggregates per-expense debtor-to-creditor obligations minus settlements, cancels
+    only mutually opposing pairs (A <-> B), and forwards any zero-net departed nodes.
+    """
+    active_members = set(member_ids)
+    pairwise: dict[tuple[str, str], int] = defaultdict(int)
+
+    for payers, splits in expenses:
+        if sum(payers.values()) != sum(splits.values()):
+            raise ValueError("Expense payer total must equal split total")
+        exp_net: dict[str, int] = defaultdict(int)
+        for uid, amt in payers.items():
+            exp_net[uid] += amt
+        for uid, amt in splits.items():
+            exp_net[uid] -= amt
+        for edge in simplify_debts(dict(exp_net)):
+            pairwise[(edge.from_user_id, edge.to_user_id)] += edge.amount_paise
+
+    for tx in settlements:
+        if tx.amount_paise <= 0:
+            raise ValueError("Settlement amount must be greater than 0")
+        pairwise[(tx.from_user_id, tx.to_user_id)] -= tx.amount_paise
+
+    def _reduce_mutual_pairs(
+        edges: dict[tuple[str, str], int],
+    ) -> dict[tuple[str, str], int]:
+        nodes = {u for pair in edges for u in pair}
+        sorted_nodes = sorted(nodes)
+        reduced: dict[tuple[str, str], int] = defaultdict(int)
+        for i, u in enumerate(sorted_nodes):
+            for v in sorted_nodes[i + 1 :]:
+                net = edges.get((u, v), 0) - edges.get((v, u), 0)
+                if net > 0:
+                    reduced[(u, v)] = net
+                elif net < 0:
+                    reduced[(v, u)] = -net
+        return reduced
+
+    reduced = _reduce_mutual_pairs(pairwise)
+
+    # Bypass any zero-net inactive participant so suggested transfers stay active-only
+    all_nodes = {u for pair in reduced for u in pair}
+    for inactive in sorted(all_nodes - active_members):
+        incoming = sorted(
+            (u, amt) for (u, v), amt in reduced.items() if v == inactive and amt > 0
+        )
+        outgoing = sorted(
+            (v, amt) for (u, v), amt in reduced.items() if u == inactive and amt > 0
+        )
+        if not incoming or not outgoing:
+            continue
+        i_idx, o_idx = 0, 0
+        in_rem = incoming[0][1]
+        out_rem = outgoing[0][1]
+        while i_idx < len(incoming) and o_idx < len(outgoing):
+            src_u = incoming[i_idx][0]
+            dst_v = outgoing[o_idx][0]
+            transfer = min(in_rem, out_rem)
+            if src_u != dst_v and transfer > 0:
+                reduced[(src_u, dst_v)] += transfer
+            reduced[(src_u, inactive)] -= transfer
+            reduced[(inactive, dst_v)] -= transfer
+            in_rem -= transfer
+            out_rem -= transfer
+            if in_rem == 0:
+                i_idx += 1
+                if i_idx < len(incoming):
+                    in_rem = incoming[i_idx][1]
+            if out_rem == 0:
+                o_idx += 1
+                if o_idx < len(outgoing):
+                    out_rem = outgoing[o_idx][1]
+        reduced = _reduce_mutual_pairs(reduced)
+
+    payments = [
+        SettlementPayment(from_user_id=u, to_user_id=v, amount_paise=amt)
+        for (u, v), amt in reduced.items()
+        if amt > 0 and u != v
+    ]
+    payments.sort(
+        key=lambda item: (-item.amount_paise, item.from_user_id, item.to_user_id)
+    )
+    return payments
+
+
+def build_upi_deep_link(
+    *,
+    payee_vpa: str,
+    payee_name: str,
+    amount_paise: int,
+    note: str,
+) -> str:
+    """Build an NPCI-compatible upi://pay convenience URI using exact integer paise."""
+    if amount_paise <= 0:
+        raise ValueError("UPI amount_paise must be greater than 0")
+    whole = amount_paise // 100
+    rem = amount_paise % 100
+    query = urlencode(
+        {
+            "pa": payee_vpa,
+            "pn": payee_name,
+            "am": f"{whole}.{rem:02d}",
+            "cu": "INR",
+            "tn": note[:80],
+        }
+    )
+    return f"upi://pay?{query}"

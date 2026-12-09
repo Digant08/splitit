@@ -20,6 +20,7 @@ from app.db.models import (
     Group,
     GroupMember,
     Profile,
+    Settlement,
 )
 from app.db.session import get_db
 from app.domain.expenses import as_utc, decode_time_id_cursor, encode_time_id_cursor
@@ -96,6 +97,15 @@ def _build_activity_summary(
         return f"{actor_name} added a member to {group_name or 'group'}"
     if action == "member_left":
         return f"{actor_name} left {group_name or 'group'}"
+    if action == "settlement_recorded":
+        from_name = str(metadata.get("from_name") or actor_name)
+        to_name = str(metadata.get("to_name") or "member")
+        method = str(metadata.get("method") or "upi").upper()
+        return f"{from_name} paid {to_name}{amount_str} via {method}"
+    if action == "settlement_deleted":
+        return f"{actor_name} removed a settlement record{amount_str}"
+    if action == "settlement_restored":
+        return f"{actor_name} restored a settlement record{amount_str}"
     return f"{actor_name} updated {group_name or 'SplitIt'}"
 
 
@@ -159,12 +169,33 @@ async def list_activity_feed(
             ).all()
         )
 
+        direct_settlement_ids = list(
+            (
+                await db.scalars(
+                    select(Settlement.id).where(
+                        Settlement.group_id.is_(None),
+                        or_(
+                            Settlement.from_user_id == current_user.id,
+                            Settlement.to_user_id == current_user.id,
+                        ),
+                    )
+                )
+            ).all()
+        )
+
         direct_clauses = [ActivityLog.actor_id == current_user.id]
         if direct_expense_ids:
             direct_clauses.append(
                 and_(
                     ActivityLog.entity_type == "expense",
                     ActivityLog.entity_id.in_(direct_expense_ids),
+                )
+            )
+        if direct_settlement_ids:
+            direct_clauses.append(
+                and_(
+                    ActivityLog.entity_type == "settlement",
+                    ActivityLog.entity_id.in_(direct_settlement_ids),
                 )
             )
         direct_filter = and_(ActivityLog.group_id.is_(None), or_(*direct_clauses))
