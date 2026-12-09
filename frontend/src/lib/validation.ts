@@ -62,7 +62,7 @@ export const profileSchema = z.object({
     ),
 });
 
-export function validateAvatarFile(file: File): string | null {
+function validateImageFile(file: File, label: 'Avatar' | 'Receipt'): string | null {
   const dotIdx = file.name.lastIndexOf('.');
   const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : '';
   if (!ALLOWED_AVATAR_EXTENSIONS.has(ext)) {
@@ -75,9 +75,17 @@ export function validateAvatarFile(file: File): string | null {
     return 'Selected file is empty.';
   }
   if (file.size > MAX_AVATAR_BYTES) {
-    return 'Avatar image must be 5 MB or smaller.';
+    return `${label} image must be 5 MB or smaller.`;
   }
   return null;
+}
+
+export function validateAvatarFile(file: File): string | null {
+  return validateImageFile(file, 'Avatar');
+}
+
+export function validateReceiptFile(file: File): string | null {
+  return validateImageFile(file, 'Receipt');
 }
 
 export const groupTypeSchema = z.enum(['room', 'trip', 'mess', 'club', 'other']);
@@ -119,6 +127,14 @@ export function extractInviteCode(rawInput: string): string {
   return candidate.toUpperCase();
 }
 
+export const commentSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, 'Write a comment before posting')
+    .max(1000, 'Comment must be 1,000 characters or fewer'),
+});
+
 export type SignupFormValues = z.infer<typeof signupSchema>;
 export type OtpFormValues = z.infer<typeof otpSchema>;
 export type LoginFormValues = z.infer<typeof loginSchema>;
@@ -129,3 +145,4 @@ export type GroupFormValues = z.infer<typeof groupFormSchema>;
 export type RenameGroupValues = z.infer<typeof renameGroupSchema>;
 export type EmailInviteValues = z.infer<typeof emailInviteSchema>;
 export type JoinCodeValues = z.infer<typeof joinCodeSchema>;
+export type CommentFormValues = z.infer<typeof commentSchema>;

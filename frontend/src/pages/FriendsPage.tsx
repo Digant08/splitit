@@ -1,8 +1,19 @@
 import { useMemo, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Search, Trash2, UserPlus, Users, X } from 'lucide-react';
+import {
+  Check,
+  Plus,
+  ReceiptIndianRupee,
+  Search,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
+import { ExpenseFormSheet } from '../components/expenses/ExpenseFormSheet';
+import { ExpenseRowCard } from '../components/expenses/ExpenseRowCard';
 import { BalanceLabel } from '../components/groups/BalanceLabel';
 import { AppShell } from '../components/layout/AppShell';
 import {
@@ -17,16 +28,20 @@ import {
 import { useAuth } from '../context/AuthContext';
 import {
   acceptFriendRequest,
+  deleteExpense,
+  fetchExpenses,
   fetchFriends,
   removeFriend,
+  restoreExpense,
   sendFriendRequest,
+  type ExpenseSummaryDto,
   type FriendPeerDto,
 } from '../lib/api';
 import { formatINR } from '../lib/format';
 import { emailInviteSchema, type EmailInviteValues } from '../lib/validation';
 
 export function FriendsPage() {
-  const { accessToken } = useAuth();
+  const { accessToken, profile } = useAuth();
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
@@ -34,6 +49,10 @@ export function FriendsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<FriendPeerDto | null>(null);
+  const [expenseFriend, setExpenseFriend] = useState<FriendPeerDto | null>(null);
+  const [editingExpense, setEditingExpense] = useState<ExpenseSummaryDto | null>(null);
+  const [selectedHistoryFriend, setSelectedHistoryFriend] =
+    useState<FriendPeerDto | null>(null);
 
   const friendsQuery = useQuery({
     queryKey: ['friends'],
@@ -42,6 +61,64 @@ export function FriendsPage() {
       return fetchFriends(accessToken);
     },
     enabled: Boolean(accessToken),
+  });
+
+  const friendExpensesQuery = useQuery({
+    queryKey: ['expenses', 'friend', selectedHistoryFriend?.user_id ?? ''],
+    queryFn: () => {
+      if (!accessToken || !selectedHistoryFriend) throw new Error('Not ready');
+      return fetchExpenses(accessToken, {
+        friendId: selectedHistoryFriend.user_id,
+        limit: 15,
+      });
+    },
+    enabled: Boolean(accessToken && selectedHistoryFriend),
+  });
+
+  const restoreExpenseMutation = useMutation({
+    mutationFn: (expenseId: string) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return restoreExpense(accessToken, expenseId);
+    },
+    onSuccess: async (restored) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['expenses'] }),
+        queryClient.invalidateQueries({ queryKey: ['friends'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity'] }),
+      ]);
+      showToast({ message: `Restored "${restored.description}"`, tone: 'success' });
+    },
+    onError: (err) => {
+      showToast({
+        message: err instanceof Error ? err.message : 'Unable to restore expense.',
+        tone: 'danger',
+      });
+    },
+  });
+
+  const deleteExpenseMutation = useMutation({
+    mutationFn: (expense: ExpenseSummaryDto) => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return deleteExpense(accessToken, expense.id);
+    },
+    onSuccess: async (deleted) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['expenses'] }),
+        queryClient.invalidateQueries({ queryKey: ['friends'] }),
+        queryClient.invalidateQueries({ queryKey: ['activity'] }),
+      ]);
+      showToast({
+        message: `Deleted "${deleted.description}"`,
+        actionLabel: 'Undo',
+        onAction: () => restoreExpenseMutation.mutate(deleted.id),
+      });
+    },
+    onError: (err) => {
+      showToast({
+        message: err instanceof Error ? err.message : 'Unable to delete expense.',
+        tone: 'danger',
+      });
+    },
   });
 
   const addForm = useForm<EmailInviteValues>({
@@ -328,9 +405,90 @@ export function FriendsPage() {
                           </span>
                         </div>
                       </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                          onClick={() => {
+                            setEditingExpense(null);
+                            setExpenseFriend(friend);
+                          }}
+                        >
+                          1:1 Expense
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          leftIcon={
+                            <ReceiptIndianRupee
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                          }
+                          onClick={() =>
+                            setSelectedHistoryFriend((prev) =>
+                              prev?.user_id === friend.user_id ? null : friend
+                            )
+                          }
+                        >
+                          {selectedHistoryFriend?.user_id === friend.user_id
+                            ? 'Hide 1:1 splits'
+                            : 'View 1:1 splits'}
+                        </Button>
+                      </div>
                     </Card>
                   ))}
                 </div>
+              )}
+
+              {selectedHistoryFriend && (
+                <section aria-labelledby="direct-splits-heading" className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                      id="direct-splits-heading"
+                      className="font-display text-lg font-bold"
+                    >
+                      1:1 Expenses with {selectedHistoryFriend.full_name}
+                    </h2>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedHistoryFriend(null)}
+                    >
+                      Close
+                    </Button>
+                  </div>
+
+                  {friendExpensesQuery.isLoading ? (
+                    <SkeletonCard />
+                  ) : (friendExpensesQuery.data?.expenses.length ?? 0) === 0 ? (
+                    <Card padding="md" className="text-sm text-[var(--text-muted)]">
+                      No direct 1:1 expenses with {selectedHistoryFriend.full_name} yet.
+                    </Card>
+                  ) : (
+                    <div className="space-y-3">
+                      {friendExpensesQuery.data?.expenses.map((exp) => (
+                        <ExpenseRowCard
+                          key={exp.id}
+                          expense={exp}
+                          currentUserId={profile?.id ?? ''}
+                          onEdit={(target) => {
+                            setExpenseFriend(selectedHistoryFriend);
+                            setEditingExpense(target);
+                          }}
+                          onDelete={(target) => deleteExpenseMutation.mutate(target)}
+                          deletingId={
+                            deleteExpenseMutation.isPending
+                              ? (deleteExpenseMutation.variables?.id ?? null)
+                              : null
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
               )}
 
               {friendsQuery.data.outgoing_requests.length > 0 && (
@@ -455,6 +613,23 @@ export function FriendsPage() {
           </div>
         )}
       </Sheet>
+
+      <ExpenseFormSheet
+        open={Boolean(expenseFriend)}
+        onClose={() => {
+          setExpenseFriend(null);
+          setEditingExpense(null);
+        }}
+        friend={
+          expenseFriend
+            ? {
+                user_id: expenseFriend.user_id,
+                full_name: expenseFriend.full_name,
+              }
+            : undefined
+        }
+        expense={editingExpense}
+      />
     </AppShell>
   );
 }

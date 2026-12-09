@@ -297,6 +297,22 @@ async function installMockAuthAndMe(
     });
   });
 
+  await page.route('**/api/v1/expenses**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ expenses: [], next_cursor: null }),
+    });
+  });
+
+  await page.route('**/api/v1/activity**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], next_cursor: null }),
+    });
+  });
+
   return state;
 }
 

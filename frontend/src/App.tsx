@@ -5,8 +5,10 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider } from './components/ui';
 import { AuthProvider, GuestOnlyRoute, ProtectedRoute } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { ActivityPage } from './pages/ActivityPage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { ExpenseDetailPage } from './pages/ExpenseDetailPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { FoundationPage } from './pages/FoundationPage';
 import { FriendsPage } from './pages/FriendsPage';
@@ -118,6 +120,22 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <FriendsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/activity"
+        element={
+          <ProtectedRoute>
+            <ActivityPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/expenses/:expenseId"
+        element={
+          <ProtectedRoute>
+            <ExpenseDetailPage />
           </ProtectedRoute>
         }
       />

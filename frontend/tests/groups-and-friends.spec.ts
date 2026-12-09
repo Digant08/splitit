@@ -654,6 +654,22 @@ async function installPhase3Mocks(page: Page) {
       }),
     });
   });
+
+  await page.route('**/api/v1/expenses**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ expenses: [], next_cursor: null }),
+    });
+  });
+
+  await page.route('**/api/v1/activity**', async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], next_cursor: null }),
+    });
+  });
 }
 
 async function loginToApp(page: Page, targetPath = '/groups', theme = 'dark') {
@@ -735,6 +751,7 @@ test.describe('Phase 3 Groups, Invites & Friends Flows', () => {
     await expect(page.locator('h1')).toHaveText('Hostel Mess Club');
 
     // Add member & promote to admin
+    await page.getByRole('tab', { name: /Members/i }).click();
     await page.getByRole('button', { name: 'Add member by email' }).click();
     await page.getByLabel('Member email').fill('priya.n@iitb.ac.in');
     await page.getByRole('button', { name: 'Add member', exact: true }).click();
@@ -818,6 +835,7 @@ test.describe('Phase 3 Groups, Invites & Friends Flows', () => {
             .locator(`a[href="/groups/${GROUP_SEED_ID}"]:visible`)
             .first()
             .click();
+          await page.getByRole('tab', { name: /Members/i }).click();
           await page.waitForFunction(() =>
             document.body.innerText.includes('Rohan Sharma')
           );

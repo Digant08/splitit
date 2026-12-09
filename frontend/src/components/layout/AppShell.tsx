@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Home, ReceiptIndianRupee, Settings, UserPlus, Users } from 'lucide-react';
+import {
+  Activity,
+  Home,
+  ReceiptIndianRupee,
+  Settings,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { Avatar, ThemeSwitch } from '../ui';
@@ -8,11 +15,12 @@ import { Avatar, ThemeSwitch } from '../ui';
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', shortLabel: 'Home', Icon: Home },
   { to: '/groups', label: 'Groups', shortLabel: 'Groups', Icon: Users },
+  { to: '/activity', label: 'Activity', shortLabel: 'Activity', Icon: Activity },
   { to: '/friends', label: 'Friends', shortLabel: 'Friends', Icon: UserPlus },
   {
     to: '/settings',
     label: 'Profile & Settings',
-    shortLabel: 'Settings',
+    shortLabel: 'Account',
     Icon: Settings,
   },
 ] as const;
@@ -20,6 +28,9 @@ const NAV_ITEMS = [
 function isNavActive(pathname: string, target: string): boolean {
   if (target === '/groups') {
     return pathname === '/groups' || pathname.startsWith('/groups/');
+  }
+  if (target === '/activity') {
+    return pathname === '/activity' || pathname.startsWith('/expenses/');
   }
   return pathname === target;
 }
@@ -155,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2 py-1.5 backdrop-blur-sm lg:hidden"
         style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
           {NAV_ITEMS.map(({ to, shortLabel, Icon }) => {
             const active = isNavActive(location.pathname, to);
             return (
@@ -163,7 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={to}
                 to={to}
                 aria-current={active ? 'page' : undefined}
-                className={`theme-focus flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] px-2 py-1 text-[11px] transition-colors ${
+                className={`theme-focus flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[var(--radius-control)] px-1 py-1 text-[10px] sm:text-[11px] transition-colors ${
                   active
                     ? 'bg-[var(--bg-raised)] font-bold text-[var(--positive-fg)]'
                     : 'font-medium text-[var(--text-muted)]'

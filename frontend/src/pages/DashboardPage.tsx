@@ -14,12 +14,20 @@ import {
   Users,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ExpenseFormSheet } from '../components/expenses/ExpenseFormSheet';
+import { ExpenseRowCard } from '../components/expenses/ExpenseRowCard';
 import { BalanceLabel } from '../components/groups/BalanceLabel';
 import { CreateGroupSheet } from '../components/groups/CreateGroupSheet';
 import { AppShell } from '../components/layout/AppShell';
 import { Avatar, AvatarStack, Button, Card, SkeletonCard } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { fetchApiHealth, fetchDbHealth, fetchFriends, fetchGroups } from '../lib/api';
+import {
+  fetchApiHealth,
+  fetchDbHealth,
+  fetchExpenses,
+  fetchFriends,
+  fetchGroups,
+} from '../lib/api';
 import { formatINR } from '../lib/format';
 import { getGroupTypeMeta } from '../lib/groupTypes';
 
@@ -28,6 +36,7 @@ export function DashboardPage() {
     useAuth();
   const navigate = useNavigate();
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [expenseSheetOpen, setExpenseSheetOpen] = useState(false);
 
   const apiHealth = useQuery({
     queryKey: ['health', 'api'],
@@ -59,10 +68,21 @@ export function DashboardPage() {
     enabled: Boolean(accessToken),
   });
 
+  const recentExpensesQuery = useQuery({
+    queryKey: ['expenses', 'dashboard'],
+    queryFn: () => {
+      if (!accessToken) throw new Error('Not authenticated');
+      return fetchExpenses(accessToken, { limit: 4 });
+    },
+    enabled: Boolean(accessToken),
+  });
+
   const groupsNet = groupsQuery.data?.total_net_paise ?? 0;
   const friendsNet = friendsQuery.data?.direct_net_paise ?? 0;
   const overallNetPaise = groupsNet + friendsNet;
   const activeGroups = groupsQuery.data?.groups ?? [];
+  const acceptedFriends = friendsQuery.data?.friends ?? [];
+  const canQuickAddExpense = activeGroups.length > 0 || acceptedFriends.length > 0;
 
   return (
     <AppShell>
@@ -75,6 +95,16 @@ export function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {canQuickAddExpense && (
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
+                onClick={() => setExpenseSheetOpen(true)}
+              >
+                Add expense
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="md"
@@ -84,7 +114,7 @@ export function DashboardPage() {
               Join invite
             </Button>
             <Button
-              variant="primary"
+              variant={canQuickAddExpense ? 'secondary' : 'primary'}
               size="md"
               leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
               onClick={() => setCreateGroupOpen(true)}
@@ -333,6 +363,36 @@ export function DashboardPage() {
                   </div>
                 )}
               </section>
+
+              {(recentExpensesQuery.data?.expenses.length ?? 0) > 0 && (
+                <section aria-labelledby="recent-expenses-heading" className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2
+                      id="recent-expenses-heading"
+                      className="font-display text-lg font-bold"
+                    >
+                      Recent expenses
+                    </h2>
+                    <Link
+                      to="/activity"
+                      className="theme-focus inline-flex min-h-[44px] items-center gap-1 text-xs font-bold text-[var(--positive-fg)] hover:underline"
+                    >
+                      <span>View activity</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <div className="space-y-3">
+                    {recentExpensesQuery.data?.expenses.map((item) => (
+                      <ExpenseRowCard
+                        key={item.id}
+                        expense={item}
+                        currentUserId={profile.id}
+                        showGroupBadge
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
             </>
           )
         )}
@@ -342,6 +402,13 @@ export function DashboardPage() {
         open={createGroupOpen}
         onClose={() => setCreateGroupOpen(false)}
         onCreated={(group) => navigate(`/groups/${group.id}`)}
+      />
+
+      <ExpenseFormSheet
+        open={expenseSheetOpen}
+        onClose={() => setExpenseSheetOpen(false)}
+        availableGroups={activeGroups}
+        availableFriends={acceptedFriends}
       />
     </AppShell>
   );
