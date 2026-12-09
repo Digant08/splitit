@@ -2,13 +2,13 @@
 
 Mobile-first, installable expense-splitting web app in Indian Rupees (`₹`).
 
-> **Current Status:** Phase 1 — Foundation (`/frontend`, `/backend`, `/supabase`, CI/CD).
+> **Current Status:** Phase 2 — Auth & Profiles (Email/OTP, Google OAuth, Password Recovery, JWT Auth, `/api/v1/me*`, Profile/Settings, Data Export & Account Deletion).
 
 ## Repository Layout
 
-- `/frontend` — React 18 + Vite + strict TypeScript + Tailwind CSS v4 PWA client + Direction A component library (`Button`, `Card`, `Input`, `Sheet`, `Toast`, `Avatar`, `Skeleton`).
-- `/backend` — Python FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic API server with `/api/v1/health`, `/api/v1/health/db`, and integer-paise money engine.
-- `/supabase` — PostgreSQL schema migrations (12 tables, triggers, dynamic balance view), Row Level Security policies, and `seed.sql`.
+- `/frontend` — React 18 + Vite + strict TypeScript + Tailwind CSS v4 PWA client, Direction A component library, and routes for `/welcome`, `/signup` (email + password + 6-digit OTP verification), `/login`, `/forgot-password`, `/reset-password`, `/auth/callback`, `/dashboard`, `/settings` (profile, avatar upload, UPI ID, System/Light/Dark mode, password change, JSON export, account deletion), `/privacy`, `/terms`, and `/foundation`.
+- `/backend` — Python FastAPI + Pydantic v2 + SQLAlchemy 2 (async) + Alembic API server with `/api/v1/health`, `/api/v1/health/db`, `/api/v1/me*`, ES256 JWKS auth, rate limiting, and integer-paise money engine.
+- `/supabase` — PostgreSQL schema migrations (12 tables, triggers, verified-user profile trigger, `avatars` storage bucket, dynamic balance view), Row Level Security policies, and `seed.sql`.
 - `/design` — Phase 0 design directions comparison and clickable prototype.
 - `/docs` — Build specification ([`MASTER_PROMPT.md`](docs/MASTER_PROMPT.md)), phase plans, and [`ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - `/.github/workflows` — GitHub Actions CI ([`ci.yml`](.github/workflows/ci.yml)).
@@ -66,6 +66,9 @@ npm run verify
 npm audit --omit=dev --audit-level=high
 ```
 
-### 3. Supabase Migrations & Seed (`/supabase`)
+### 3. Supabase Migrations, Auth Templates & Seed (`/supabase`)
 
-Apply [`supabase/migrations/202612080001_initial_schema.sql`](supabase/migrations/202612080001_initial_schema.sql), [`supabase/migrations/202612080002_rls_policies.sql`](supabase/migrations/202612080002_rls_policies.sql), and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project before Phase 2.
+Apply the SQL migrations in `/supabase/migrations/` in order (`0001` through `0004`) and optionally [`supabase/seed.sql`](supabase/seed.sql) to your dedicated Supabase project.
+
+- For **6-digit email OTP verification**, ensure your Supabase Dashboard **Authentication -> Emails -> Confirm signup** template renders `{{ .Token }}` (and keep `Confirm email` enabled so unverified signups cannot access `/dashboard`).
+- Add redirect URLs for both local dev (`http://localhost:5173/auth/callback`, `http://localhost:5173/reset-password`) and your production origin under **Authentication -> URL Configuration**.
