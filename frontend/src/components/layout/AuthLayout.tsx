@@ -30,7 +30,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 SplitIt
               </span>
               <span className="block truncate text-[11px] font-medium text-[var(--text-muted)]">
-                Midnight &amp; Mint · ₹
+                Shared expenses · ₹
               </span>
             </div>
           </Link>
@@ -52,7 +52,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
 
       <footer className="border-t border-[var(--border-subtle)] px-3 sm:px-6 py-4 text-xs text-[var(--text-muted)]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-          <span>SplitIt · Exact paise ledger in ₹</span>
+          <span>SplitIt · Shared expenses in ₹</span>
           <nav
             aria-label="Footer legal and status links"
             className="flex flex-wrap gap-4"

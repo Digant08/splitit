@@ -1,14 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowRight,
-  CheckCircle2,
-  IndianRupee,
-  Link2,
-  Plus,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, IndianRupee, Link2, Plus, UserPlus, Users } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ExpenseFormSheet } from '../components/expenses/ExpenseFormSheet';
 import { ExpenseRowCard } from '../components/expenses/ExpenseRowCard';
@@ -90,7 +82,7 @@ export function DashboardPage() {
           <div>
             <h1 className="font-display text-2xl font-bold sm:text-3xl">Dashboard</h1>
             <p className="text-sm text-[var(--text-muted)]">
-              Verified account active in Indian Rupees (₹).
+              Track group and friend balances in ₹.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -143,15 +135,9 @@ export function DashboardPage() {
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar name={profile.full_name} src={profile.avatar_url} size="lg" />
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="truncate font-display text-xl font-bold text-[var(--text-hero)]">
-                          Welcome, {profile.full_name}
-                        </h2>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--positive-soft-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--positive-soft-fg)]">
-                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                          <span>Verified</span>
-                        </span>
-                      </div>
+                      <h2 className="truncate font-display text-xl font-bold text-[var(--text-hero)]">
+                        Welcome, {profile.full_name}
+                      </h2>
                       <p className="truncate text-xs text-[var(--text-hero-muted)]">
                         {profile.email}
                         {profile.upi_id ? ` · UPI: ${profile.upi_id}` : ''}

@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const isOnline = useOnlineStatus();
   const { canInstall, promptInstall } = usePwaInstallPrompt();
-  const realtimeStatus = useRealtimeSync(profile?.id ?? null);
+  useRealtimeSync(profile?.id ?? null);
 
   const notifBadgeQuery = useQuery({
     queryKey: ['notifications', 'badge'],
@@ -96,7 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   SplitIt
                 </span>
                 <span className="block text-[11px] font-medium text-[var(--text-muted)]">
-                  Midnight &amp; Mint
+                  Shared expenses · ₹
                 </span>
               </div>
             </Link>
@@ -169,15 +169,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </span>
               </div>
             </Link>
-            {realtimeStatus === 'live' && (
-              <p className="flex items-center gap-1.5 px-1.5 text-[11px] font-medium text-[var(--text-muted)]">
-                <span
-                  className="h-2 w-2 rounded-full bg-[var(--accent-bg)]"
-                  aria-hidden="true"
-                />
-                <span>Live sync active</span>
-              </p>
-            )}
           </div>
         </aside>
 

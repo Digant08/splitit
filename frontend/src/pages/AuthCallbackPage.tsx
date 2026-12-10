@@ -55,7 +55,7 @@ export function AuthCallbackPage() {
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-[var(--text-muted)]">
-                Verifying your Supabase session and syncing your SplitIt profile...
+                Signing you in and loading your account...
               </p>
               <SkeletonCard />
             </div>
