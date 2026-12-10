@@ -179,7 +179,7 @@ export function GroupsPage() {
                   </p>
                   <div className="flex flex-wrap justify-center gap-2 pt-1">
                     <Button variant="primary" onClick={() => setCreateOpen(true)}>
-                      Create your first group
+                      Create group
                     </Button>
                     <Button variant="secondary" onClick={() => setJoinOpen(true)}>
                       Join invite code

@@ -782,7 +782,7 @@ async function loginToApp(page: Page, targetPath = '/groups', theme = 'dark') {
   await page.waitForFunction(
     () =>
       document.body.innerText.includes('Welcome, Aarav Mehta') &&
-      document.body.innerText.includes('Healthy')
+      document.body.innerText.includes('Active Groups')
   );
   if (targetPath === '/groups') {
     await page.locator('a[href="/groups"]:visible').first().click();

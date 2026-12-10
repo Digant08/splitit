@@ -1017,7 +1017,7 @@ async function loginToMessGroup(page: Page, theme: 'dark' | 'light') {
   await page.waitForFunction(
     () =>
       document.body.innerText.includes('Welcome, Aarav Mehta') &&
-      document.body.innerText.includes('Healthy')
+      document.body.innerText.includes('Active Groups')
   );
   await page.evaluate(async () => {
     await document.fonts.ready;

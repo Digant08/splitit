@@ -890,7 +890,7 @@ export function GroupDetailPage() {
                                   setExpenseSheetOpen(true);
                                 }}
                               >
-                                Add first expense
+                                Add expense
                               </Button>
                             </div>
                           )}

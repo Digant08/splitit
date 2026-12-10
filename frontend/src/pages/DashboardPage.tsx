@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
   ArrowRight,
   CheckCircle2,
-  Database,
   IndianRupee,
   Link2,
   Plus,
-  Settings,
-  ShieldCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -22,8 +18,6 @@ import { AppShell } from '../components/layout/AppShell';
 import { Avatar, AvatarStack, Button, Card, SkeletonCard } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import {
-  fetchApiHealth,
-  fetchDbHealth,
   fetchExpenses,
   fetchFriends,
   fetchGroups,
@@ -38,18 +32,6 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [expenseSheetOpen, setExpenseSheetOpen] = useState(false);
-
-  const apiHealth = useQuery({
-    queryKey: ['health', 'api'],
-    queryFn: fetchApiHealth,
-    retry: false,
-  });
-
-  const dbHealth = useQuery({
-    queryKey: ['health', 'db'],
-    queryFn: fetchDbHealth,
-    retry: false,
-  });
 
   const groupsQuery = useQuery({
     queryKey: ['groups', false],
@@ -216,7 +198,7 @@ export function DashboardPage() {
                 )}
               </Card>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Link
                   to="/groups"
                   className="theme-focus block rounded-[var(--radius-card)]"
@@ -270,43 +252,6 @@ export function DashboardPage() {
                     </p>
                   </Card>
                 </Link>
-
-                <Card padding="md" className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Database className="h-4 w-4" aria-hidden="true" />
-                      <span>API &amp; Postgres</span>
-                    </span>
-                    <span className="rounded-full bg-[var(--positive-soft-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--positive-soft-fg)]">
-                      {apiHealth.isSuccess && dbHealth.isSuccess
-                        ? 'Healthy · Connected'
-                        : 'Checking'}
-                    </span>
-                  </div>
-                  <p className="font-display text-base font-bold flex items-center gap-1.5">
-                    <Activity
-                      className="h-4 w-4 text-[var(--positive-fg)]"
-                      aria-hidden="true"
-                    />
-                    <span>{dbHealth.data?.dialect ?? 'postgresql'} connected</span>
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
-                    <Link
-                      to="/foundation"
-                      className="theme-focus inline-flex items-center gap-1 text-[var(--positive-fg)] hover:underline"
-                    >
-                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Stack health</span>
-                    </Link>
-                    <Link
-                      to="/settings"
-                      className="theme-focus inline-flex items-center gap-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:underline"
-                    >
-                      <Settings className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Settings</span>
-                    </Link>
-                  </div>
-                </Card>
               </div>
 
               {/* Recent Active Groups */}

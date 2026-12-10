@@ -437,7 +437,7 @@ export function FriendsPage() {
                   {!search.trim() && (
                     <div className="pt-1">
                       <Button variant="primary" onClick={() => setAddOpen(true)}>
-                        Add your first friend
+                        Add friend
                       </Button>
                     </div>
                   )}

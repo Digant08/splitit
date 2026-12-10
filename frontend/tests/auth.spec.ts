@@ -490,8 +490,8 @@ test.describe('Phase 2 Auth & Profile Flows', () => {
     if (testInfo.project.name === 'chromium') {
       await page.waitForFunction(
         () =>
-          document.body.innerText.includes('Healthy') &&
-          document.body.innerText.includes('Connected')
+          document.body.innerText.includes('Active Groups') &&
+          document.body.innerText.includes('Friends (1:1)')
       );
       await page.screenshot({
         path: '../design/screenshots/phase-2/dashboard-dark-1440.png',
