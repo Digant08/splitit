@@ -7,15 +7,25 @@ from uuid import UUID
 
 import httpx
 import jwt
+import sqlalchemy as sa
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.db.models import Profile
 from app.db.session import get_db
+
+_AUTH_USERS_TABLE = sa.table(
+    "users",
+    sa.column("id", sa.Uuid()),
+    sa.column("email", sa.String()),
+    sa.column("email_confirmed_at", sa.DateTime(timezone=True)),
+    sa.column("deleted_at", sa.DateTime(timezone=True)),
+    schema="auth",
+)
 
 ALLOWED_JWT_ALGORITHMS = {"ES256", "RS256"}
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -358,11 +368,11 @@ async def _ensure_verified_email(
     if dialect_name == "postgresql":
         row = (
             await db.execute(
-                text(
-                    "SELECT email, email_confirmed_at, deleted_at "
-                    "FROM auth.users WHERE id = :uid"
-                ),
-                {"uid": str(user_id)},
+                select(
+                    _AUTH_USERS_TABLE.c.email,
+                    _AUTH_USERS_TABLE.c.email_confirmed_at,
+                    _AUTH_USERS_TABLE.c.deleted_at,
+                ).where(_AUTH_USERS_TABLE.c.id == user_id)
             )
         ).first()
         if row is None or row.deleted_at is not None:
@@ -420,6 +430,68 @@ async def get_current_user(
         user_id = UUID(str(claims["sub"]))
     except ValueError as exc:
         raise ApiError(401, "invalid_token", "Invalid user subject in token.") from exc
+
+    bind = db.get_bind()
+    dialect_name = bind.dialect.name if bind is not None else "sqlite"
+
+    if dialect_name == "postgresql":
+        # Fetch auth verification + attached Profile ORM instance in one round-trip.
+        joined = (
+            await db.execute(
+                select(
+                    _AUTH_USERS_TABLE.c.email,
+                    _AUTH_USERS_TABLE.c.email_confirmed_at,
+                    _AUTH_USERS_TABLE.c.deleted_at,
+                    Profile,
+                )
+                .select_from(
+                    _AUTH_USERS_TABLE.outerjoin(
+                        Profile, Profile.id == _AUTH_USERS_TABLE.c.id
+                    )
+                )
+                .where(_AUTH_USERS_TABLE.c.id == user_id)
+            )
+        ).first()
+        if joined is None or joined[2] is not None:
+            raise ApiError(401, "account_unavailable", "Account no longer exists.")
+        if joined[1] is None or not joined[0]:
+            raise ApiError(
+                403,
+                "email_not_verified",
+                "Verify your email address before accessing SplitIt.",
+            )
+        verified_email = str(joined[0]).strip().lower()
+        profile_obj = joined[3]
+        if profile_obj is not None:
+            if profile_obj.deleted_at is not None:
+                raise ApiError(401, "account_deleted", "This account has been deleted.")
+            if profile_obj.email != verified_email:
+                profile_obj.email = verified_email
+                await db.flush()
+            request.state.current_user_id = user_id
+            return AuthenticatedUser(
+                id=user_id,
+                email=profile_obj.email,
+                profile=profile_obj,
+                claims=claims,
+            )
+
+        default_name, default_avatar = _extract_profile_defaults(verified_email, claims)
+        profile_obj = Profile(
+            id=user_id,
+            email=verified_email,
+            full_name=default_name,
+            avatar_url=default_avatar,
+        )
+        db.add(profile_obj)
+        await db.flush()
+        request.state.current_user_id = user_id
+        return AuthenticatedUser(
+            id=user_id,
+            email=profile_obj.email,
+            profile=profile_obj,
+            claims=claims,
+        )
 
     verified_email = await _ensure_verified_email(db, user_id, claims)
 

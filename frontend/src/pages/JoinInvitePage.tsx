@@ -98,7 +98,12 @@ export function JoinInvitePage() {
             </form>
           </Card>
         ) : previewQuery.isLoading ? (
-          <SkeletonCard />
+          <Card padding="lg" className="space-y-3">
+            <p className="text-sm font-medium text-[var(--text-muted)]">
+              Checking invite {normalizedCode}…
+            </p>
+            <SkeletonCard />
+          </Card>
         ) : previewQuery.error ? (
           <Card padding="lg" className="space-y-4 border-[var(--negative-fg)]/40">
             <h1 className="font-display text-2xl font-bold text-[var(--negative-fg)]">
@@ -110,6 +115,9 @@ export function JoinInvitePage() {
                 : 'This invite code could not be found.'}
             </p>
             <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => void previewQuery.refetch()}>
+                Try again
+              </Button>
               <Button variant="secondary" onClick={() => navigate('/join')}>
                 Try another code
               </Button>

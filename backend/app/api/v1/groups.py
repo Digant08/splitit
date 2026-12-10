@@ -994,38 +994,58 @@ async def preview_invite(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> InvitePreviewOut:
     """Return safe group preview metadata for /join/:code before accepting."""
-    invite, group, inviter_name = await _load_invite_context(db, code)
-
-    member_count = (
-        await db.scalar(
-            select(func.count())
-            .select_from(GroupMember)
-            .where(GroupMember.group_id == group.id, GroupMember.deleted_at.is_(None))
-        )
-        or 0
+    normalized = _normalize_invite_code(code)
+    member_count_sq = (
+        select(func.count())
+        .select_from(GroupMember)
+        .where(GroupMember.group_id == Group.id, GroupMember.deleted_at.is_(None))
+        .correlate(Group)
+        .scalar_subquery()
     )
-    already_member = bool(
-        await db.scalar(
-            select(func.count())
-            .select_from(GroupMember)
+    already_member_sq = (
+        select(func.count())
+        .select_from(GroupMember)
+        .where(
+            GroupMember.group_id == Group.id,
+            GroupMember.user_id == current_user.id,
+            GroupMember.deleted_at.is_(None),
+        )
+        .correlate(Group)
+        .scalar_subquery()
+    )
+    row = (
+        await db.execute(
+            select(
+                Invite,
+                Group,
+                Profile.full_name,
+                member_count_sq,
+                already_member_sq,
+            )
+            .join(Group, Group.id == Invite.group_id)
+            .join(Profile, Profile.id == Invite.created_by)
             .where(
-                GroupMember.group_id == group.id,
-                GroupMember.user_id == current_user.id,
-                GroupMember.deleted_at.is_(None),
+                func.upper(Invite.code) == normalized,
+                Invite.deleted_at.is_(None),
+                Group.deleted_at.is_(None),
             )
         )
-    )
+    ).first()
+    if row is None:
+        raise ApiError(404, "invite_not_found", "Invite code or link was not found.")
+
+    invite, group, inviter_name, member_count, already_member_count = row
 
     return InvitePreviewOut(
         code=invite.code,
         group_id=group.id,
         group_name=group.name,
         group_type=group.group_type,
-        member_count=int(member_count),
+        member_count=int(member_count or 0),
         created_by_name=inviter_name,
         expires_at=invite.expires_at,
         status=_compute_invite_status(invite, group),
-        is_already_member=already_member,
+        is_already_member=bool(already_member_count),
     )
 
 

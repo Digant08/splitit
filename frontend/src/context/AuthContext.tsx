@@ -410,6 +410,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   if (authLoading) {
     return (
       <div
+        role="status"
         aria-busy="true"
         aria-label="Checking session"
         className="min-h-dvh w-full bg-[var(--bg-canvas)] flex items-center justify-center p-6"
@@ -445,6 +446,7 @@ export function GuestOnlyRoute({ children }: { children: ReactNode }) {
   if (authLoading) {
     return (
       <div
+        role="status"
         aria-busy="true"
         aria-label="Checking session"
         className="min-h-dvh w-full bg-[var(--bg-canvas)]"

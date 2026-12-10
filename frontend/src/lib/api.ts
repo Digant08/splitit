@@ -65,10 +65,28 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`${getApiBaseUrl()}${path}`, {
-    ...init,
-    headers,
-  });
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 55_000);
+  const res = await (async () => {
+    try {
+      return await fetch(`${getApiBaseUrl()}${path}`, {
+        ...init,
+        headers,
+        signal: init.signal ?? controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new ApiClientError(
+          504,
+          'request_timeout',
+          'Server took too long to respond. Please try again.'
+        );
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  })();
 
   if (!res.ok) {
     let code = `http_${res.status}`;

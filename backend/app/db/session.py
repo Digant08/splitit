@@ -14,15 +14,23 @@ from app.core.config import get_settings
 
 def build_engine(database_url: str) -> AsyncEngine:
     """Create an async SQLAlchemy engine configured for PostgreSQL or SQLite."""
+    is_sqlite = database_url.startswith("sqlite")
     connect_args: dict[str, Any] = {}
-    if database_url.startswith("sqlite"):
+    engine_kwargs: dict[str, Any] = {"echo": False}
+
+    if is_sqlite:
         connect_args["check_same_thread"] = False
+    else:
+        # Avoid per-checkout SELECT 1 over WAN; recycle idle pool connections instead.
+        engine_kwargs["pool_pre_ping"] = False
+        engine_kwargs["pool_recycle"] = 180
+        engine_kwargs["pool_size"] = 5
+        engine_kwargs["max_overflow"] = 5
 
     engine = create_async_engine(
         database_url,
-        echo=False,
-        pool_pre_ping=not database_url.startswith("sqlite"),
         connect_args=connect_args,
+        **engine_kwargs,
     )
 
     if database_url.startswith("sqlite"):
