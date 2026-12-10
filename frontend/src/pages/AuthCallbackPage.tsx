@@ -12,12 +12,15 @@ export function AuthCallbackPage() {
     if (typeof window === 'undefined') return null;
     const queryParams = new URLSearchParams(window.location.search);
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    return (
-      queryParams.get('error_description') ??
-      hashParams.get('error_description') ??
-      queryParams.get('error') ??
-      hashParams.get('error')
-    );
+    const rawDesc =
+      queryParams.get('error_description')?.trim() ||
+      hashParams.get('error_description')?.trim();
+    const rawCode = queryParams.get('error')?.trim() || hashParams.get('error')?.trim();
+
+    if (rawCode === 'access_denied' && !rawDesc) {
+      return 'Google sign-in was cancelled. You can try again anytime.';
+    }
+    return rawDesc || rawCode || null;
   }, []);
 
   useEffect(() => {
