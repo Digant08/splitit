@@ -27,6 +27,7 @@ import {
 
 export function SettingsPage() {
   const {
+    session,
     profile,
     profileLoading,
     saveProfile,
@@ -36,6 +37,11 @@ export function SettingsPage() {
     signOut,
     deleteAccount,
   } = useAuth();
+  const appMeta = session?.user?.app_metadata as
+    { provider?: string; providers?: string[] } | undefined;
+  const hasPasswordLogin =
+    appMeta?.provider === 'email' ||
+    (Array.isArray(appMeta?.providers) && appMeta.providers.includes('email'));
   const { preference, resolvedTheme, systemPrefersDark } = useTheme();
   const { showToast } = useToast();
   const { canInstall, isInstalled, promptInstall } = usePwaInstallPrompt();
@@ -339,18 +345,20 @@ export function SettingsPage() {
                   Security &amp; privacy
                 </h2>
 
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  leftIcon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() => {
-                    setPasswordOtp('');
-                    setPasswordOtpError(null);
-                    setPasswordSheetOpen(true);
-                  }}
-                >
-                  Change password
-                </Button>
+                {hasPasswordLogin && (
+                  <Button
+                    variant="secondary"
+                    className="w-full justify-start"
+                    leftIcon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
+                    onClick={() => {
+                      setPasswordOtp('');
+                      setPasswordOtpError(null);
+                      setPasswordSheetOpen(true);
+                    }}
+                  >
+                    Change password
+                  </Button>
+                )}
 
                 {(canInstall || isInstalled) && (
                   <Button
