@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Camera, Download, KeyRound, LogOut, Shield, Trash2 } from 'lucide-react';
+import { Camera, KeyRound, LogOut, Shield, Trash2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
@@ -16,7 +16,6 @@ import {
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { usePwaInstallPrompt } from '../hooks/useOfflineAndPwa';
 import {
   profileSchema,
   resetPasswordSchema,
@@ -44,7 +43,6 @@ export function SettingsPage() {
     (Array.isArray(appMeta?.providers) && appMeta.providers.includes('email'));
   const { preference, resolvedTheme, systemPrefersDark } = useTheme();
   const { showToast } = useToast();
-  const { canInstall, isInstalled, promptInstall } = usePwaInstallPrompt();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -357,18 +355,6 @@ export function SettingsPage() {
                     }}
                   >
                     Change password
-                  </Button>
-                )}
-
-                {(canInstall || isInstalled) && (
-                  <Button
-                    variant="secondary"
-                    className="w-full justify-start"
-                    disabled={!canInstall}
-                    leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                    onClick={() => void promptInstall()}
-                  >
-                    {isInstalled ? 'SplitIt installed on device' : 'Install SplitIt App'}
                   </Button>
                 )}
 
