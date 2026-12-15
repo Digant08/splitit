@@ -150,6 +150,11 @@ async function installMockAuthAndMe(
       return;
     }
 
+    if (path.endsWith('/otp') && method === 'POST') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+      return;
+    }
+
     if (path.endsWith('/reauthenticate')) {
       await route.fulfill({
         status: 200,
@@ -517,7 +522,9 @@ test.describe('Phase 2 Auth & Profile Flows', () => {
   }, testInfo) => {
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
-    attachCleanConsoleListeners(page, consoleErrors, pageErrors);
+    attachCleanConsoleListeners(page, consoleErrors, pageErrors, {
+      allow400ResourceError: true,
+    });
 
     const state = await installMockAuthAndMe(page, { confirmed: true });
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -556,16 +563,23 @@ test.describe('Phase 2 Auth & Profile Flows', () => {
       });
     }
 
-    // Change password with email OTP verification
+    // Change password with strict email OTP verification
     await page.getByRole('button', { name: 'Change password' }).click();
     const pwdDialog = page.getByRole('dialog');
     await pwdDialog.getByRole('button', { name: 'Send verification OTP' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: '6-digit verification code sent' })
     ).toBeVisible();
-    await pwdDialog.getByLabel('6-digit email OTP').fill('123456');
+    await pwdDialog.getByLabel('6-digit email OTP').fill('999999');
     await pwdDialog.getByLabel('New password', { exact: true }).fill('NewSplitIt123');
     await pwdDialog.getByLabel('Confirm new password').fill('NewSplitIt123');
+    await pwdDialog.getByRole('button', { name: 'Update password' }).click();
+    await expect(
+      pwdDialog.getByText(/Invalid or expired verification code.*4 attempts remaining/i)
+    ).toBeVisible();
+    await expect(pwdDialog).toBeVisible();
+
+    await pwdDialog.getByLabel('6-digit email OTP').fill('482910');
     await pwdDialog.getByRole('button', { name: 'Update password' }).click();
     await expect(
       page.getByRole('status').filter({ hasText: 'Password updated' })

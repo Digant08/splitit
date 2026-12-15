@@ -52,6 +52,7 @@ export function SettingsPage() {
   const [passwordOtpSent, setPasswordOtpSent] = useState(false);
   const [passwordOtpBusy, setPasswordOtpBusy] = useState(false);
   const [passwordOtpCooldown, setPasswordOtpCooldown] = useState(0);
+  const [passwordOtpAttempts, setPasswordOtpAttempts] = useState(5);
   const [passwordOtpError, setPasswordOtpError] = useState<string | null>(null);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
@@ -145,6 +146,8 @@ export function SettingsPage() {
     try {
       await sendPasswordChangeOtp();
       setPasswordOtpSent(true);
+      setPasswordOtpAttempts(5);
+      setPasswordOtp('');
       setPasswordOtpCooldown(60);
       showToast({
         message: `6-digit verification code sent to ${profile?.email ?? 'your email'}`,
@@ -162,6 +165,14 @@ export function SettingsPage() {
 
   async function onChangePassword(values: ResetPasswordValues) {
     setPasswordOtpError(null);
+    if (!passwordOtpSent) {
+      setPasswordOtpError('Click "Send verification OTP" first to receive a code.');
+      return;
+    }
+    if (passwordOtpAttempts <= 0) {
+      setPasswordOtpError('Too many invalid attempts. Request a fresh verification OTP.');
+      return;
+    }
     const trimmedOtp = passwordOtp.trim();
     if (!/^\d{6}$/.test(trimmedOtp)) {
       setPasswordOtpError('Enter the 6-digit verification OTP sent to your email.');
@@ -172,13 +183,19 @@ export function SettingsPage() {
       setPasswordSheetOpen(false);
       setPasswordOtp('');
       setPasswordOtpSent(false);
+      setPasswordOtpAttempts(5);
       passwordForm.reset();
       showToast({ message: 'Password updated', tone: 'success' });
     } catch (err) {
-      showToast({
-        message: err instanceof Error ? err.message : 'Unable to update password',
-        tone: 'danger',
-      });
+      const remaining = Math.max(0, passwordOtpAttempts - 1);
+      setPasswordOtpAttempts(remaining);
+      const base = err instanceof Error ? err.message : 'Unable to update password.';
+      const msg =
+        remaining > 0
+          ? `${base} (${remaining} attempt${remaining === 1 ? '' : 's'} remaining)`
+          : 'Too many invalid OTP attempts (0 remaining). Request a fresh code above.';
+      setPasswordOtpError(msg);
+      showToast({ message: msg, tone: 'danger' });
     }
   }
 
@@ -350,7 +367,9 @@ export function SettingsPage() {
                     leftIcon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
                     onClick={() => {
                       setPasswordOtp('');
+                      setPasswordOtpAttempts(5);
                       setPasswordOtpError(null);
+                      passwordForm.reset();
                       setPasswordSheetOpen(true);
                     }}
                   >
@@ -469,6 +488,7 @@ export function SettingsPage() {
             <Button
               type="submit"
               variant="primary"
+              disabled={passwordOtpAttempts <= 0}
               loading={passwordForm.formState.isSubmitting}
             >
               Update password

@@ -70,8 +70,10 @@ function normalizeAuthError(error: unknown): Error {
     if (/invalid login credentials/i.test(msg)) {
       return new Error('Incorrect email or password.');
     }
-    if (/token has expired|otp_expired/i.test(msg)) {
-      return new Error('Verification code has expired. Request a new code.');
+    if (/token has expired|otp_expired|invalid.*otp|otp_invalid/i.test(msg)) {
+      return new Error(
+        'Invalid or expired verification code. Check the code or request a new one.'
+      );
     }
     if (/rate limit|too many requests|for security purposes/i.test(msg)) {
       return new Error('Too many attempts. Please wait a minute and try again.');
@@ -198,12 +200,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token: token.trim(),
         type: 'signup',
       });
-      if (error) {
-        throw normalizeAuthError(error);
+      if (error || !data.session) {
+        throw normalizeAuthError(
+          error ?? new Error('Invalid or expired verification code.')
+        );
       }
-      if (data.session) {
-        setSession(data.session);
-      }
+      setSession(data.session);
     },
     [requireClient]
   );
@@ -271,24 +273,58 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const sendPasswordChangeOtp = useCallback(async () => {
     const client = requireClient();
-    const { error } = await client.auth.reauthenticate();
+    let email = session?.user.email?.trim().toLowerCase();
+    if (!email) {
+      const { data, error: userError } = await client.auth.getUser();
+      if (userError || !data.user?.email) {
+        throw new Error('Log in before requesting a verification code.');
+      }
+      email = data.user.email.trim().toLowerCase();
+    }
+    const { error } = await client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
+    });
     if (error) {
       throw normalizeAuthError(error);
     }
-  }, [requireClient]);
+  }, [requireClient, session]);
 
   const updatePassword = useCallback(
-    async (password: string, nonce?: string) => {
+    async (password: string, otp?: string) => {
       const client = requireClient();
-      const cleanedNonce = nonce?.trim();
-      const { error } = await client.auth.updateUser(
-        cleanedNonce ? { password, nonce: cleanedNonce } : { password }
-      );
+      if (otp !== undefined) {
+        const cleanedOtp = otp.trim();
+        if (!/^\d{6}$/.test(cleanedOtp)) {
+          throw new Error('Enter the 6-digit verification OTP sent to your email.');
+        }
+        let email = session?.user.email?.trim().toLowerCase();
+        if (!email) {
+          const { data: userData, error: userError } = await client.auth.getUser();
+          if (userError || !userData.user?.email) {
+            throw new Error('Log in before updating your password.');
+          }
+          email = userData.user.email.trim().toLowerCase();
+        }
+        // Always verify via /verifyOtp rather than updateUser({ nonce }), because Supabase skips nonce checks for sessions < 24h old.
+        const { data: verifyData, error: verifyError } = await client.auth.verifyOtp({
+          email,
+          token: cleanedOtp,
+          type: 'email',
+        });
+        if (verifyError || !verifyData.session) {
+          throw normalizeAuthError(
+            verifyError ?? new Error('Invalid or expired verification code.')
+          );
+        }
+        setSession(verifyData.session);
+      }
+      const { error } = await client.auth.updateUser({ password });
       if (error) {
         throw normalizeAuthError(error);
       }
     },
-    [requireClient]
+    [requireClient, session]
   );
 
   const saveProfile = useCallback(
