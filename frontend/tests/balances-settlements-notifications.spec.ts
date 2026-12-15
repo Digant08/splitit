@@ -1056,6 +1056,16 @@ test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notificatio
       await expect(upiLink).toHaveAttribute('href', /pa=priya%40okicici/);
       await expect(upiLink).toHaveAttribute('href', /am=300\.00/);
 
+      const qrBtn = dialog.getByRole('button', { name: 'Show UPI QR' });
+      await expect(qrBtn).toBeVisible();
+      await qrBtn.click();
+      const qrPanel = dialog.getByTestId('upi-qr-panel');
+      await expect(qrPanel).toBeVisible();
+      await expect(qrPanel.locator('svg')).toBeVisible();
+      await expect(qrPanel.getByText(/Scan with GPay, PhonePe, Paytm/i)).toBeVisible();
+      await dialog.getByRole('button', { name: 'Hide UPI QR' }).click();
+      await expect(qrPanel).toBeHidden();
+
       await dialog.getByRole('button', { name: 'Record payment' }).click();
       await expect(page.getByTestId('settle-success-view')).toBeVisible();
       await expect(page.getByText('Payment recorded!')).toBeVisible();
@@ -1157,6 +1167,8 @@ test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notificatio
             await expect(dialog).toBeVisible();
             const sheetSurface = dialog.locator('> div').nth(1);
             await expect(sheetSurface).toHaveCSS('opacity', '1');
+            await dialog.getByRole('button', { name: 'Show UPI QR' }).click();
+            await expect(dialog.getByTestId('upi-qr-panel')).toBeVisible();
             await assertClean(page, consoleErrors, pageErrors);
             await page.screenshot({
               path: '../design/screenshots/phase-5/settle-up-sheet-dark-390.png',

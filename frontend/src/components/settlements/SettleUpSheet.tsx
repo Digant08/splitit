@@ -7,8 +7,10 @@ import {
   Copy,
   ExternalLink,
   IndianRupee,
+  QrCode,
   Smartphone,
 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '../../context/AuthContext';
 import {
   createSettlement,
@@ -88,6 +90,7 @@ function SettleUpBody({
   const [settledAtIst, setSettledAtIst] = useState(() => utcIsoToIstInputValue());
   const [formError, setFormError] = useState<string | null>(null);
   const [recorded, setRecorded] = useState<SettlementDto | null>(null);
+  const [showUpiQr, setShowUpiQr] = useState(false);
   const [idempotencyKey] = useState(() => makeIdempotencyKey('stl'));
 
   const recipient = useMemo(
@@ -376,13 +379,52 @@ function SettleUpBody({
                 </Button>
               </div>
               {previewUpiLink && (
-                <a
-                  href={previewUpiLink}
-                  className="theme-focus inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--positive-fg)] hover:border-[var(--accent-bg)]"
-                >
-                  <span>Pay {formatINR(parsedPaise)} via UPI app</span>
-                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <a
+                      href={previewUpiLink}
+                      className="theme-focus inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-xs font-bold text-[var(--positive-fg)] hover:border-[var(--accent-bg)]"
+                    >
+                      <span>Pay {formatINR(parsedPaise)} via UPI app</span>
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      aria-expanded={showUpiQr}
+                      leftIcon={<QrCode className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => setShowUpiQr((prev) => !prev)}
+                    >
+                      {showUpiQr ? 'Hide UPI QR' : 'Show UPI QR'}
+                    </Button>
+                  </div>
+
+                  {showUpiQr && (
+                    <div
+                      data-testid="upi-qr-panel"
+                      className="flex flex-col items-center gap-2.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-center"
+                    >
+                      <div className="rounded-[var(--radius-control)] bg-white p-3 shadow-sm">
+                        <QRCodeSVG
+                          value={previewUpiLink}
+                          size={176}
+                          level="M"
+                          bgColor="#FFFFFF"
+                          fgColor="#0B1020"
+                          title={`UPI QR code to pay ${recipient.full_name} ${formatINR(parsedPaise)}`}
+                        />
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="text-xs font-bold text-[var(--text-primary)]">
+                          Pay {recipient.full_name} · {formatINR(parsedPaise)}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          Scan with GPay, PhonePe, Paytm, or any UPI app
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
               <p className="text-[11px] text-[var(--text-muted)]">
                 Complete the UPI payment in your banking app, then click Record payment
