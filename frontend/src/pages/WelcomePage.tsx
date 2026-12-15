@@ -108,7 +108,7 @@ export function WelcomePage() {
                 Verified accounts only
               </h2>
               <p className="text-xs text-[var(--text-muted)]">
-                Email OTP &amp; Google sign-in secured with Postgres RLS and JWT checks.
+                Protected with email OTP verification and Google sign-in.
               </p>
             </Card>
           </div>

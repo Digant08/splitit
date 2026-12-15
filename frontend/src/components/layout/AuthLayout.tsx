@@ -69,12 +69,6 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             >
               Terms
             </Link>
-            <Link
-              to="/foundation"
-              className="theme-focus hover:text-[var(--text-primary)] py-1"
-            >
-              System Health
-            </Link>
           </nav>
         </div>
       </footer>

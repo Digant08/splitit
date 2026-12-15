@@ -16,8 +16,7 @@ import {
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { useOnlineStatus, usePwaInstallPrompt } from '../hooks/useOfflineAndPwa';
-import { downloadPersonalCsv, exportMyData, type DataExportDto } from '../lib/api';
+import { usePwaInstallPrompt } from '../hooks/useOfflineAndPwa';
 import {
   profileSchema,
   resetPasswordSchema,
@@ -30,26 +29,26 @@ export function SettingsPage() {
   const {
     profile,
     profileLoading,
-    accessToken,
     saveProfile,
     uploadAvatar,
+    sendPasswordChangeOtp,
     updatePassword,
     signOut,
     deleteAccount,
   } = useAuth();
   const { preference, resolvedTheme, systemPrefersDark } = useTheme();
   const { showToast } = useToast();
-  const isOnline = useOnlineStatus();
   const { canInstall, isInstalled, promptInstall } = usePwaInstallPrompt();
-  const [csvBusy, setCsvBusy] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [passwordSheetOpen, setPasswordSheetOpen] = useState(false);
-  const [exportSheetOpen, setExportSheetOpen] = useState(false);
-  const [exportPayload, setExportPayload] = useState<DataExportDto | null>(null);
-  const [exportLoading, setExportLoading] = useState(false);
+  const [passwordOtp, setPasswordOtp] = useState('');
+  const [passwordOtpSent, setPasswordOtpSent] = useState(false);
+  const [passwordOtpBusy, setPasswordOtpBusy] = useState(false);
+  const [passwordOtpCooldown, setPasswordOtpCooldown] = useState(0);
+  const [passwordOtpError, setPasswordOtpError] = useState<string | null>(null);
   const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -128,10 +127,47 @@ export function SettingsPage() {
     }
   }
 
-  async function onChangePassword(values: ResetPasswordValues) {
+  useEffect(() => {
+    if (passwordOtpCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setPasswordOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [passwordOtpCooldown]);
+
+  async function handleSendPasswordOtp() {
+    setPasswordOtpError(null);
+    setPasswordOtpBusy(true);
     try {
-      await updatePassword(values.password);
+      await sendPasswordChangeOtp();
+      setPasswordOtpSent(true);
+      setPasswordOtpCooldown(60);
+      showToast({
+        message: `6-digit verification code sent to ${profile?.email ?? 'your email'}`,
+        tone: 'success',
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to send verification code.';
+      setPasswordOtpError(msg);
+      showToast({ message: msg, tone: 'danger' });
+    } finally {
+      setPasswordOtpBusy(false);
+    }
+  }
+
+  async function onChangePassword(values: ResetPasswordValues) {
+    setPasswordOtpError(null);
+    const trimmedOtp = passwordOtp.trim();
+    if (!/^\d{6}$/.test(trimmedOtp)) {
+      setPasswordOtpError('Enter the 6-digit verification OTP sent to your email.');
+      return;
+    }
+    try {
+      await updatePassword(values.password, trimmedOtp);
       setPasswordSheetOpen(false);
+      setPasswordOtp('');
+      setPasswordOtpSent(false);
       passwordForm.reset();
       showToast({ message: 'Password updated', tone: 'success' });
     } catch (err) {
@@ -140,36 +176,6 @@ export function SettingsPage() {
         tone: 'danger',
       });
     }
-  }
-
-  async function handleOpenExport() {
-    if (!accessToken) return;
-    setExportSheetOpen(true);
-    setExportLoading(true);
-    try {
-      const data = await exportMyData(accessToken);
-      setExportPayload(data);
-    } catch (err) {
-      showToast({
-        message: err instanceof Error ? err.message : 'Could not export account data',
-        tone: 'danger',
-      });
-    } finally {
-      setExportLoading(false);
-    }
-  }
-
-  function handleDownloadExport() {
-    if (!exportPayload) return;
-    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'splitit-account-export.json';
-    link.click();
-    URL.revokeObjectURL(url);
   }
 
   async function handleSignOut() {
@@ -320,7 +326,7 @@ export function SettingsPage() {
                 <p className="text-xs font-medium text-[var(--text-muted)]">
                   Active:{' '}
                   <strong className="text-[var(--text-primary)]">
-                    {resolvedTheme === 'dark' ? 'Midnight Dark' : 'Crisp Light'}
+                    {resolvedTheme === 'dark' ? 'Dark' : 'Light'}
                   </strong>{' '}
                   {preference === 'system'
                     ? `(following OS: ${systemPrefersDark ? 'Dark' : 'Light'})`
@@ -337,45 +343,13 @@ export function SettingsPage() {
                   variant="secondary"
                   className="w-full justify-start"
                   leftIcon={<KeyRound className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() => setPasswordSheetOpen(true)}
-                >
-                  Change password
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  disabled={!isOnline}
-                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                  onClick={() => void handleOpenExport()}
-                >
-                  Export my data (JSON)
-                </Button>
-
-                <Button
-                  variant="secondary"
-                  className="w-full justify-start"
-                  loading={csvBusy}
-                  disabled={!isOnline || csvBusy}
-                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                  onClick={async () => {
-                    if (!accessToken) return;
-                    setCsvBusy(true);
-                    try {
-                      await downloadPersonalCsv(accessToken);
-                      showToast({ message: 'Downloaded CSV ledger', tone: 'success' });
-                    } catch (err) {
-                      showToast({
-                        message:
-                          err instanceof Error ? err.message : 'Unable to export CSV.',
-                        tone: 'danger',
-                      });
-                    } finally {
-                      setCsvBusy(false);
-                    }
+                  onClick={() => {
+                    setPasswordOtp('');
+                    setPasswordOtpError(null);
+                    setPasswordSheetOpen(true);
                   }}
                 >
-                  Export my ledger (CSV)
+                  Change password
                 </Button>
 
                 {(canInstall || isInstalled) && (
@@ -432,7 +406,7 @@ export function SettingsPage() {
         )}
       </div>
 
-      {/* Change Password Sheet */}
+      {/* Change Password Sheet (Email OTP verified) */}
       <Sheet
         open={passwordSheetOpen}
         onClose={() => setPasswordSheetOpen(false)}
@@ -443,6 +417,43 @@ export function SettingsPage() {
           className="space-y-4"
           noValidate
         >
+          <div className="space-y-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)] p-3">
+            <p className="text-xs text-[var(--text-muted)]">
+              For security, verify your identity with a 6-digit OTP sent to{' '}
+              <strong className="text-[var(--text-primary)]">
+                {profile?.email ?? 'your email'}
+              </strong>
+              .
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={passwordOtpBusy}
+              disabled={passwordOtpBusy || passwordOtpCooldown > 0}
+              onClick={() => void handleSendPasswordOtp()}
+            >
+              {passwordOtpCooldown > 0
+                ? `Resend OTP in ${passwordOtpCooldown}s`
+                : passwordOtpSent
+                  ? 'Resend verification OTP'
+                  : 'Send verification OTP'}
+            </Button>
+          </div>
+
+          <Input
+            label="6-digit email OTP"
+            inputMode="numeric"
+            maxLength={6}
+            placeholder="123456"
+            value={passwordOtp}
+            error={passwordOtpError ?? undefined}
+            onChange={(e) => {
+              setPasswordOtpError(null);
+              setPasswordOtp(e.target.value.replace(/\D/g, '').slice(0, 6));
+            }}
+          />
+
           <Input
             label="New password"
             type="password"
@@ -470,38 +481,6 @@ export function SettingsPage() {
             </Button>
           </div>
         </form>
-      </Sheet>
-
-      {/* Export JSON Sheet */}
-      <Sheet
-        open={exportSheetOpen}
-        onClose={() => setExportSheetOpen(false)}
-        title="Export my data (JSON)"
-      >
-        <div className="space-y-4">
-          {exportLoading ? (
-            <SkeletonCard />
-          ) : (
-            <>
-              <pre className="max-h-64 overflow-auto rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)] p-3 text-xs text-[var(--text-primary)]">
-                {exportPayload ? JSON.stringify(exportPayload, null, 2) : '{}'}
-              </pre>
-              <div className="flex justify-end gap-2">
-                <Button variant="ghost" onClick={() => setExportSheetOpen(false)}>
-                  Close
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={!exportPayload}
-                  leftIcon={<Download className="h-4 w-4" aria-hidden="true" />}
-                  onClick={handleDownloadExport}
-                >
-                  Download JSON
-                </Button>
-              </div>
-            </>
-          )}
-        </div>
       </Sheet>
 
       {/* Delete Account Confirmation Sheet */}

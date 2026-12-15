@@ -150,6 +150,15 @@ async function installMockAuthAndMe(
       return;
     }
 
+    if (path.endsWith('/reauthenticate')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(makeUserPayload()),
+      });
+      return;
+    }
+
     if (path.endsWith('/token') && method === 'POST') {
       const body = route.request().postDataJSON() as {
         email?: string;
@@ -547,10 +556,20 @@ test.describe('Phase 2 Auth & Profile Flows', () => {
       });
     }
 
-    // Export Data JSON sheet
-    await page.getByRole('button', { name: /Export my data/i }).click();
-    await expect(page.getByRole('dialog')).toContainText('INR (paise)');
-    await page.getByRole('button', { name: 'Close dialog' }).click();
+    // Change password with email OTP verification
+    await page.getByRole('button', { name: 'Change password' }).click();
+    const pwdDialog = page.getByRole('dialog');
+    await pwdDialog.getByRole('button', { name: 'Send verification OTP' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: '6-digit verification code sent' })
+    ).toBeVisible();
+    await pwdDialog.getByLabel('6-digit email OTP').fill('123456');
+    await pwdDialog.getByLabel('New password', { exact: true }).fill('NewSplitIt123');
+    await pwdDialog.getByLabel('Confirm new password').fill('NewSplitIt123');
+    await pwdDialog.getByRole('button', { name: 'Update password' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Password updated' })
+    ).toBeVisible();
 
     // Delete account confirmation
     await page.getByRole('button', { name: 'Delete account' }).click();

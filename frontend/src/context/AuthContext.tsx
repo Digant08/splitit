@@ -45,7 +45,8 @@ interface AuthContextValue {
   signInWithPassword: (params: { email: string; password: string }) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
-  updatePassword: (password: string) => Promise<void>;
+  sendPasswordChangeOtp: () => Promise<void>;
+  updatePassword: (password: string, nonce?: string) => Promise<void>;
   saveProfile: (payload: {
     full_name?: string;
     upi_id?: string | null;
@@ -268,10 +269,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [requireClient]
   );
 
+  const sendPasswordChangeOtp = useCallback(async () => {
+    const client = requireClient();
+    const { error } = await client.auth.reauthenticate();
+    if (error) {
+      throw normalizeAuthError(error);
+    }
+  }, [requireClient]);
+
   const updatePassword = useCallback(
-    async (password: string) => {
+    async (password: string, nonce?: string) => {
       const client = requireClient();
-      const { error } = await client.auth.updateUser({ password });
+      const cleanedNonce = nonce?.trim();
+      const { error } = await client.auth.updateUser(
+        cleanedNonce ? { password, nonce: cleanedNonce } : { password }
+      );
       if (error) {
         throw normalizeAuthError(error);
       }
@@ -357,6 +369,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithPassword,
       signInWithGoogle,
       requestPasswordReset,
+      sendPasswordChangeOtp,
       updatePassword,
       saveProfile,
       uploadAvatar,
@@ -381,6 +394,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithPassword,
       signInWithGoogle,
       requestPasswordReset,
+      sendPasswordChangeOtp,
       updatePassword,
       saveProfile,
       uploadAvatar,
