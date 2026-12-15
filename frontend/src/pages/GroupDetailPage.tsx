@@ -50,7 +50,7 @@ import {
   useToast,
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { useOnlineStatus } from '../hooks/useOfflineAndPwa';
+import { useIsDesktopDevice, useOnlineStatus } from '../hooks/useOfflineAndPwa';
 import {
   addGroupMember,
   archiveGroup,
@@ -110,6 +110,7 @@ export function GroupDetailPage() {
   const { groupId = '' } = useParams<{ groupId: string }>();
   const { accessToken, profile } = useAuth();
   const isOnline = useOnlineStatus();
+  const isDesktopDevice = useIsDesktopDevice();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -1063,7 +1064,7 @@ export function GroupDetailPage() {
                                             Remind
                                           </Button>
                                         )}
-                                        {tx.upi_link && (
+                                        {tx.upi_link && !isDesktopDevice && (
                                           <a
                                             href={tx.upi_link}
                                             className="theme-focus inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--bg-raised)] px-3 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--border-strong)]"

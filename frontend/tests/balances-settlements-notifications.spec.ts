@@ -1031,30 +1031,30 @@ test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notificatio
         page.getByRole('switch', { name: /Simplify debts.*ON/i })
       ).toBeVisible();
       await expect(page.getByText('Priya Nair').first()).toBeVisible();
-      await expect(page.getByRole('link', { name: /Pay UPI/i })).toHaveCount(1);
+      await expect(page.getByRole('link', { name: /Pay UPI/i })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Settle up' })).toHaveCount(2); // row + header button
 
       // Toggle Simplify debts OFF -> pairwise 2 transfers appear
       await page.getByRole('switch', { name: /Simplify debts/i }).click();
       await expect(
         page.getByRole('switch', { name: /Simplify debts.*OFF/i })
       ).toBeVisible();
-      await expect(page.getByRole('link', { name: /Pay UPI/i })).toHaveCount(2);
+      await expect(page.getByRole('button', { name: 'Settle up' })).toHaveCount(3);
+      await expect(page.getByRole('link', { name: /Pay UPI/i })).toHaveCount(0);
 
       // Toggle Simplify debts back ON -> 1 transfer
       await page.getByRole('switch', { name: /Simplify debts/i }).click();
       await expect(
         page.getByRole('switch', { name: /Simplify debts.*ON/i })
       ).toBeVisible();
-      await expect(page.getByRole('link', { name: /Pay UPI/i })).toHaveCount(1);
+      await expect(page.getByRole('button', { name: 'Settle up' })).toHaveCount(2);
 
-      // 3. Open SettleUpSheet from suggested transfer -> inspect UPI deep link & record payment
+      // 3. Open SettleUpSheet from suggested transfer on desktop -> QR only (no Pay UPI link)
       await page.getByRole('button', { name: 'Settle up' }).last().click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
       await expect(dialog.getByText('priya@okicici')).toBeVisible();
-      const upiLink = dialog.locator('a[href^="upi://pay"]');
-      await expect(upiLink).toHaveAttribute('href', /pa=priya%40okicici/);
-      await expect(upiLink).toHaveAttribute('href', /am=300\.00/);
+      await expect(dialog.locator('a[href^="upi://pay"]')).toHaveCount(0);
 
       const qrBtn = dialog.getByRole('button', { name: 'Show UPI QR' });
       await expect(qrBtn).toBeVisible();
@@ -1216,4 +1216,31 @@ test.describe('Phase 5: Balances, Simplify Debts, Settlements, UPI & Notificatio
       });
     }
   }
+
+  test('shows UPI app link only (no QR) on touch devices even at desktop-site width', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1024, height: 768 },
+      hasTouch: true,
+      serviceWorkers: 'block',
+    });
+    const page = await context.newPage();
+    try {
+      await loginToApp(page, `/groups/${GROUP_GOA_ID}`, 'dark');
+      await page.getByRole('tab', { name: 'Balances' }).click();
+
+      await expect(page.getByRole('link', { name: /Pay UPI/i })).toHaveCount(1);
+      await page.getByRole('button', { name: 'Settle up' }).last().click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+
+      const upiLink = dialog.locator('a[href^="upi://pay"]');
+      await expect(upiLink).toHaveAttribute('href', /pa=priya%40okicici/);
+      await expect(upiLink).toHaveAttribute('href', /am=300\.00/);
+      await expect(dialog.getByRole('button', { name: /Show UPI QR/i })).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
 });

@@ -71,3 +71,33 @@ export function usePwaInstallPrompt() {
     promptInstall,
   };
 }
+
+const DESKTOP_POINTER_QUERY = '(hover: hover) and (pointer: fine)';
+
+function subscribeDesktopPointer(onStoreChange: () => void) {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return () => {};
+  }
+  const mq = window.matchMedia(DESKTOP_POINTER_QUERY);
+  mq.addEventListener('change', onStoreChange);
+  return () => mq.removeEventListener('change', onStoreChange);
+}
+
+function getDesktopPointerSnapshot(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia(DESKTOP_POINTER_QUERY).matches;
+}
+
+/**
+ * True on laptops/desktops with a fine hover pointer (mouse/trackpad).
+ * Stays false on phones/tablets even when mobile Chrome's "Desktop site" spoofs UA/width.
+ */
+export function useIsDesktopDevice(): boolean {
+  return useSyncExternalStore(
+    subscribeDesktopPointer,
+    getDesktopPointerSnapshot,
+    () => false
+  );
+}
